@@ -1,9 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
-using CandyKitSDK;
+using ZKitSDK;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-// using CandyKitSDK;
 
 // #if SW_STAGE_STAGE10_OR_ABOVE
 // using SupersonicWisdomSDK;
@@ -18,10 +17,22 @@ public class Initializer : MonoBehaviour
 
     void Awake()
     {
-        CandyKit.Initialize(LoadMainScene);
+        MigrateCandyKitPrefs();
+        ZKit.Initialize(LoadMainScene);
     }
 
 
+
+    // Players updating from a CandyKit build keep their No Ads purchase and install date.
+    static void MigrateCandyKitPrefs()
+    {
+        if (PlayerPrefs.GetInt("CkIsPremium", 0) == 1)
+            PlayerPrefs.SetInt(ZkConstants.PremiumUserPref, 1);
+        if (PlayerPrefs.HasKey("CkFirstTime") && !PlayerPrefs.HasKey(ZkConstants.FirstTime))
+            PlayerPrefs.SetString(ZkConstants.FirstTime, PlayerPrefs.GetString("CkFirstTime"));
+        if (PlayerPrefs.GetInt("CkFirstIAP", 0) == 1)
+            PlayerPrefs.SetInt(ZkConstants.FirstIAP, 1);
+    }
 
     void LoadMainScene()
     {
