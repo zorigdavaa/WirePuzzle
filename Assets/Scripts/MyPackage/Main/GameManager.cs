@@ -81,6 +81,11 @@ namespace ZPackage
                 // }
             }
         }
+        /// <summary>Level picked on the level map, 0 = the next new one. Kept while the scene reloads.</summary>
+        public static int ReplayLevel;
+        /// <summary>The level being played.</summary>
+        public int Current => ReplayLevel > 0 ? ReplayLevel : Level;
+        public const int StartCoins = 150;
         private int coin;
         public int Coin
         {
@@ -89,8 +94,9 @@ namespace ZPackage
             {
 
                 coin = value;
-                Z.CanM.UpdateCoinText();
                 PlayerPrefs.SetInt("coin", value);
+                if (GameUI.Instance != null) GameUI.Instance.RefreshCoins();
+                if (Z.CanM != null) Z.CanM.UpdateCoinText();
             }
         }
         private int score;
@@ -140,7 +146,7 @@ namespace ZPackage
         }
         void PopulatePlayerPrefs()
         {
-            Coin = PlayerPrefs.GetInt("coin", 0);
+            Coin = PlayerPrefs.GetInt("coin", StartCoins);
             Level = PlayerPrefs.GetInt("level", 1);
             // Score = 0;
             // ThrowCount = 3;
@@ -160,8 +166,8 @@ namespace ZPackage
 
         private void NextLevel()
         {
-            print(Level);
-            Level++;
+            if (Current == Level) Level++;
+            PlayerPrefs.Save();
             // if (Level < 10)
             // {
             //     PlayerPrefs.SetInt("nextLevelScore", (int)(Level * 5 + Score * 1.2f + 50));
@@ -193,14 +199,10 @@ namespace ZPackage
         {
             if (State != GameState.LevelCompleted)
             {
-                LevelCompletedEventArgs eventArgs = new LevelCompletedEventArgs { level = Level, score = Score };
+                LevelCompletedEventArgs eventArgs = new LevelCompletedEventArgs { level = Current, score = Score };
                 LevelCompleted?.Invoke(sender, eventArgs);
                 State = GameState.LevelCompleted;
-                NextLevel();
-                if (Level % 3 == 0)
-                {
-                    ZKit.ShowInterstitial("LevelCOmplete");
-                }
+                NextLevel(); // the ad comes after the win screen, see GameUI
                 // GALevelCompleteEvent();
             }
         }

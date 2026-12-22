@@ -29,27 +29,27 @@ public class ZkProgressionEvent : MonoBehaviour
         if (state == GameState.Starting)
         {
             ZKit.NotifyLevelZero();
-            Debug.Log("Progression Level Starting " + GameManager.Instance.Level);
+            Debug.Log("Progression Level Starting " + GameManager.Instance.Current);
         }
         if (state == GameState.Playing)
         {
-            ZKit.NotifyLevelStarted(GameManager.Instance.Level);
-            Debug.Log("Progression Level Start " + GameManager.Instance.Level);
+            ZKit.NotifyLevelStarted(GameManager.Instance.Current);
+            Debug.Log("Progression Level Start " + GameManager.Instance.Current);
         }
         else if (state == GameState.LevelCompleted)
         {
-            ZKit.NotifyLevelCompleted(GameManager.Instance.Level);
-            Debug.Log("Progression Level Complete " + GameManager.Instance.Level);
+            ZKit.NotifyLevelCompleted(GameManager.Instance.Current);
+            Debug.Log("Progression Level Complete " + GameManager.Instance.Current);
         }
         else if (state == GameState.GameOver)
         {
-            ZKit.NotifyLevelFailed(GameManager.Instance.Level);
-            Debug.Log("Progression Game Over " + GameManager.Instance.Level);
+            ZKit.NotifyLevelFailed(GameManager.Instance.Current);
+            Debug.Log("Progression Game Over " + GameManager.Instance.Current);
         }
         // else if (state == GameState.Revive)
         // {
-        //     ZKit.NotifyLevelFailed(GameManager.Instance.Level);
-        //     Debug.Log("Progression Level Revive " + GameManager.Instance.Level);
+        //     ZKit.NotifyLevelFailed(GameManager.Instance.Current);
+        //     Debug.Log("Progression Level Revive " + GameManager.Instance.Current);
         // }
     }
 
@@ -62,7 +62,7 @@ public class ZkProgressionEvent : MonoBehaviour
 
     void OnDestroy()
     {
-        if (isInited)
+        if (isInited && GameManager.Instance != null)
         {
             GameManager.Instance.StateChanged -= OnGameStateChange;
             isInited = false;

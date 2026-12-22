@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 466b65b62f043ce43a58bf3741875d60, type: 3}
+  m_Name: Coins12000
+  m_EditorClassIdentifier: 
+  id: coins_12000
+  productType: 0
+  isRemoveADS: 0
+  coin: 12000
+  order: 5
+  title: 12,000
+  details: 
+  icon: chest
+  badge: +60%
+  suggestedPrice: $14.99
+  boosters: 0
+  endlessLivesHours: 0
+  once: 0

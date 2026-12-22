@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 466b65b62f043ce43a58bf3741875d60, type: 3}
+  m_Name: StarterPack
+  m_EditorClassIdentifier: 
+  id: starter_pack
+  productType: 0
+  isRemoveADS: 0
+  coin: 1500
+  order: 0
+  title: STARTER PACK
+  details: 1,500 coins, 3 of each booster, endless lives for 24 hours
+  icon: gift
+  badge: BEST VALUE
+  suggestedPrice: $2.99
+  boosters: 3
+  endlessLivesHours: 24
+  once: 1

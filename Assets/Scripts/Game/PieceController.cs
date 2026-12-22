@@ -140,6 +140,11 @@ public class PieceController : Mb
             CurrentSlotObj[emptySlots[i]] = newObj;
 
             //Set the color of the new object
+            if (Z.CurrentLevel.Charge != null)
+            {
+                Z.CurrentLevel.Charge.DressPiece(newObj, emptySlots[i]);
+                continue;
+            }
             newObj.SetColor(pieceMaterials[materialIndex % pieceMaterials.Count]);
 
             //Start the drag of the new object
@@ -235,6 +240,18 @@ public class PieceController : Mb
         CheckGameOver();
     }
 
+    /// <summary>Swaps the waiting pieces for new ones.</summary>
+    public void Reroll()
+    {
+        foreach (Transform slot in pieceSlots)
+        {
+            if (CurrentSlotObj[slot] != null) Destroy(CurrentSlotObj[slot].gameObject);
+            CurrentSlotObj[slot] = null;
+        }
+        Populate();
+        CheckGameOver();
+    }
+
     public void CheckGameOver()
     {
         if (Z.CurrentLevel != null && Z.CurrentLevel.IsTutorialLevel())
@@ -252,7 +269,13 @@ public class PieceController : Mb
     Coroutine gameOverCoroutine;
     private IEnumerator CheckGameOverCor()
     {
-        yield return new WaitForSeconds(3f);
+        yield return new WaitForSeconds(Z.CurrentLevel.Charge != null ? 1.5f : 3f);
+        if (Z.CurrentLevel.Charge != null)
+        {
+            gameOverCoroutine = null;
+            if (IsPlaying && !Z.CurrentLevel.Charge.Locked && !Z.CurrentLevel.Charge.AnyPieceFits()) Z.GM.GameOver(this, EventArgs.Empty);
+            yield break;
+        }
         var valuesList = CurrentSlotObj.Values.Where(x => x != null).ToList();
         var placeAblePieces = Z.GridController.GetNeededPiece(valuesList);
         if (placeAblePieces.Count == 0)

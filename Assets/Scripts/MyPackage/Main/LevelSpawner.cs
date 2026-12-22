@@ -28,11 +28,20 @@ namespace ZPackage
             // CurrentLevel = Instantiate(level, transform.position, Quaternion.identity, transform).GetComponent<Level>();
             CurrentLevel = Instantiate(BaseLevel, transform.position, Quaternion.identity, transform).GetComponent<Level>();
         }
+        public int LevelCount => LevelDatas.Count;
+
+        /// <summary>After the last level the harder half comes round again.</summary>
+        static int LevelIndex(int level, int count)
+        {
+            int half = count / 2;
+            return level <= count ? level - 1 : half + (level - count - 1) % (count - half);
+        }
+
         public void InitializeLevelWithData()
         {
             // LevelDatas = Resources.LoadAll<LevelData>("LevelData").ToList();
             PieceController = FindAnyObjectByType<PieceController>();
-            int levelIndex = (GameManager.Instance.Level - 1) % LevelDatas.Count;
+            int levelIndex = LevelIndex(GameManager.Instance.Current, LevelDatas.Count);
             LevelData levelData = LevelDatas[levelIndex];
 #if UNITY_EDITOR
             string testLevel = UnityEditor.SessionState.GetString(TestLevelKey, "");
@@ -43,7 +52,8 @@ namespace ZPackage
             PieceController.SetLevelPieces(levelData.Pieces);
             PieceController.StringToPiecesSeq(levelData.SequencePreset);
             CurrentLevel.SetData(levelData);
-            Camera.main.transform.position = new Vector3(0, levelData.CamDistance, 0);
+            // Charge & Blast places the camera itself, to fit the screen.
+            if (!levelData.ChargeMode) Camera.main.transform.position = new Vector3(0, levelData.CamDistance, 0);
         }
     }
 }

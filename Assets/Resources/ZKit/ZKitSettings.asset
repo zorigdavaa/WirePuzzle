@@ -12,8 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7b82e127a02b4a13a610b32479be6511, type: 3}
   m_Name: ZKitSettings
   m_EditorClassIdentifier: 
-  FacebookAppID: 889176067037771
-  FacebookAppClientToken: 40ba87cc240c6d5320fe40e071a12e3b
   UseLevelPlayPlacements: 0
   Android:
     GameAnalyticsGameKey: 1368589e2cddc84cb5aed1d7d7cee6f8
@@ -28,6 +26,11 @@ MonoBehaviour:
     NoAdsProductID: noads
     Products:
     - {fileID: 11400000, guid: 169c60515f1333a4cbae06f488f9556a, type: 2}
+    - {fileID: 11400000, guid: 4e95ae5de08684d49b4ba24b54b500a1, type: 2}
+    - {fileID: 11400000, guid: 170a529fea69746d8bf7bd5ccdcd997b, type: 2}
+    - {fileID: 11400000, guid: 9c5f354d27a6643d58ae29d36b734b84, type: 2}
+    - {fileID: 11400000, guid: 53aec4739e8794c30a9471b69692b496, type: 2}
+    - {fileID: 11400000, guid: 5cb0b76602c514f2291f826b1683ad02, type: 2}
   iOS:
     GameAnalyticsGameKey: 
     GameAnalyticsGameSecret: 
@@ -38,8 +41,16 @@ MonoBehaviour:
     BannerBidFloor: 0
     InterstitialBidFloor: 0
     RewardedBidFloor: 0
-    NoAdsProductID: 
-    Products: []
+    NoAdsProductID: noads
+    Products:
+    - {fileID: 11400000, guid: 169c60515f1333a4cbae06f488f9556a, type: 2}
+    - {fileID: 11400000, guid: 4e95ae5de08684d49b4ba24b54b500a1, type: 2}
+    - {fileID: 11400000, guid: 170a529fea69746d8bf7bd5ccdcd997b, type: 2}
+    - {fileID: 11400000, guid: 9c5f354d27a6643d58ae29d36b734b84, type: 2}
+    - {fileID: 11400000, guid: 53aec4739e8794c30a9471b69692b496, type: 2}
+    - {fileID: 11400000, guid: 5cb0b76602c514f2291f826b1683ad02, type: 2}
+  FacebookAppID: 889176067037771
+  FacebookAppClientToken: 40ba87cc240c6d5320fe40e071a12e3b
   AttUsageDescription: Your data will be used to provide you a better and personalized
     ad experience.
   AbTestKey: button_color

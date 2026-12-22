@@ -18,6 +18,7 @@ public class Initializer : MonoBehaviour
     void Awake()
     {
         MigrateCandyKitPrefs();
+        ZKit.SetPurchaseHandler(Shop.Grant);
         ZKit.Initialize(LoadMainScene);
     }
 

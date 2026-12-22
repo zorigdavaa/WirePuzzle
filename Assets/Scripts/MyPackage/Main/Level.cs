@@ -126,10 +126,20 @@ public class Level : MonoBehaviour
         StartCoroutine(gridController.ClearRowAndColumns());
     }
 
+    public const int ReviveMoves = 5;
+
+    /// <summary>Continue after a loss.</summary>
     public void ResetMoveCount()
     {
-        MoveCount = 10;
-        CanvasManager.Instance.UpdateMoveCountText(MoveCount);
+        if (Charge != null) Charge.Revive(ReviveMoves);
+        else MoveCount = 10;
+        ShowMoveCount();
+    }
+
+    void ShowMoveCount()
+    {
+        if (GameUI.Instance != null) GameUI.Instance.SetMoves(MoveCount);
+        if (CanvasManager.Instance != null) CanvasManager.Instance.UpdateMoveCountText(MoveCount);
     }
 
     public bool IsTutorialLevel()
@@ -218,7 +228,7 @@ public class Level : MonoBehaviour
     {
         Data = levelData;
         MoveCount = levelData.MoveCount;
-        CanvasManager.Instance.UpdateMoveCountText(MoveCount);
+        ShowMoveCount();
         gridController = transform.GetComponentInChildren<GridController>();
         gridController.Init(Data.X, Data.Y);
         SetGridByData();
@@ -288,6 +298,11 @@ public class Level : MonoBehaviour
         }
     }
 
+    void OutOfMoves()
+    {
+        if (Z.IsPlaying && MoveCount <= 0) Z.GM.GameOver(this, EventArgs.Empty);
+    }
+
     public void NotifyPiecePlaced(Piece selectedPiece)
     {
         if (IsTutorialLevel())
@@ -300,12 +315,13 @@ public class Level : MonoBehaviour
         }
 
         MoveCount--;
-        CanvasManager.Instance.UpdateMoveCountText(MoveCount);
-        // In Charge & Blast the last move can win; the win is announced once its bulb lands.
+        ShowMoveCount();
+        // In Charge & Blast the last move can win; the win is announced once its device lands.
         if (Charge != null && Charge.Won) return;
         if (MoveCount <= 0)
         {
-            Z.GM.GameOver(this, EventArgs.Empty);
+            if (Charge == null) Z.GM.GameOver(this, EventArgs.Empty);
+            else Invoke(nameof(OutOfMoves), 1f); // let the last burst play out
         }
     }
 }

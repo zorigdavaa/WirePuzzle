@@ -18,13 +18,16 @@ public class LevelData : ScriptableObject
     public int MoveCount = 25;
 
     [Header("Charge & Blast")]
-    [Tooltip("Battery and bulbs sit outside the grid; connect them with blocks to collect the bulbs.")]
+    [Tooltip("Devices sit outside the grid; connect them with blocks to light them up.")]
     public bool ChargeMode;
-    [Tooltip("Grid position one step outside the board, e.g. (-1, 3) is left of row 3.")]
-    public Vector2Int BatteryPort;
-    [Tooltip("One bulb per entry, each one step outside the board.")]
-    public Vector2Int[] BulbPorts;
-    public GameObject BulbPF;
+    public ChargeLink[] Links;
+    [Tooltip("Stone, ice and bonus cells on the board.")]
+    public ChargeCell[] Cells;
+    [Tooltip("Shown on a card the first time the level is opened. Empty = no card.")]
+    public string TipTitle;
+    [TextArea] public string Tip;
+    [Tooltip("Sprite names from Resources/Art for the card.")]
+    public string[] TipIcons;
 
     public void DefaultValues()
     {
@@ -116,3 +119,21 @@ public class LevelData : ScriptableObject
     }
 }
 
+/// <summary>One source and the devices to connect it with. Positions are one step outside the board,
+/// e.g. (-1, 3) is left of row 3.</summary>
+[Serializable]
+public class ChargeLink
+{
+    public LinkKind Kind;
+    public Vector2Int Source;
+    public Vector2Int[] Targets;
+}
+
+public enum ChargeCellType { None, Stone, Ice, ThickIce, Bonus }
+
+[Serializable]
+public class ChargeCell
+{
+    public Vector2Int Position;
+    public ChargeCellType Type;
+}

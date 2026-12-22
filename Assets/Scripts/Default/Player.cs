@@ -126,11 +126,13 @@ public class Player : Mb
         input.SwitchCurrentActionMap("Player");
         FKeyAction.performed += ctx =>
         {
+            if (this == null || Z.CurrentLevel.Charge != null) return;
             Debug.Log("F key pressed - CheckConnected called");
             Z.LS.CurrentLevel.CheckColumnsRows();
         };
         Mouse2Action.performed += ctx =>
         {
+            if (this == null || Z.CurrentLevel.Charge != null) return;
             Debug.Log("Mouse2 button pressed - ClearLine called");
             Vector3 mousePos = MP;
             mousePos.z = cam.transform.position.y;
@@ -139,6 +141,7 @@ public class Player : Mb
         };
         BKeyAction.performed += ctx =>
         {
+            if (this == null || Z.CurrentLevel.Charge != null) return;
             Debug.Log("B key pressed - ClearCurrentPath called");
             Vector3 mousePos = MP;
             mousePos.z = cam.transform.position.y;
@@ -148,6 +151,7 @@ public class Player : Mb
         //Q
         TestGridAction.performed += ctx =>
         {
+            if (this == null || Z.CurrentLevel.Charge != null) return;
             Debug.Log("Test Grid key pressed");
             Vector3 mousePos = MP;
             mousePos.z = cam.transform.position.y;
@@ -157,6 +161,7 @@ public class Player : Mb
         //N
         NextLevelAction.performed += ctx =>
         {
+            if (this == null || !Application.isEditor) return;
             Debug.Log("Next Level key pressed");
             Z.GM.LevelComplete(this, 0);
         };
@@ -165,7 +170,8 @@ public class Player : Mb
     // Update is called once per frame
     void Update()
     {
-        if (IsPlaying)
+        // Charge & Blast has its own input, see ChargeInput.
+        if (IsPlaying && (Z.CurrentLevel == null || Z.CurrentLevel.Charge == null))
         {
             if (Z.CurrentLevel != null && Z.CurrentLevel.IsTutorialLevel())
             {
