@@ -28,6 +28,20 @@ public class Node : MonoBehaviour, ISlotObj
         ModelIndex++;
         Models[ModelIndex].SetActive(true);
     }
+    Color baseColor;
+    bool isLive;
+    /// <summary>Glow while connected to the battery; back to the piece color when cut off.</summary>
+    public void SetLive(bool value)
+    {
+        if (isLive == value) return;
+        Material mat = transform.GetChild(0).GetComponent<MeshRenderer>().material;
+        if (value) baseColor = mat.GetColor("_Color");
+        isLive = value;
+        Color liveColor = new Color(0f, 0.75f, 0.85f);
+        mat.EnableKeyword("_EMISSION");
+        mat.SetColor("_Color", value ? liveColor : baseColor);
+        mat.SetColor("_EmissionColor", value ? liveColor * 0.5f : Color.black);
+    }
     public void Shine()
     {
         MeshRenderer render = transform.GetChild(0).GetComponent<MeshRenderer>();

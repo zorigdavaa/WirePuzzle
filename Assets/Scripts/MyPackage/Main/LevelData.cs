@@ -17,6 +17,15 @@ public class LevelData : ScriptableObject
     public int PieceCount;
     public int MoveCount = 25;
 
+    [Header("Charge & Blast")]
+    [Tooltip("Battery and bulbs sit outside the grid; connect them with blocks to collect the bulbs.")]
+    public bool ChargeMode;
+    [Tooltip("Grid position one step outside the board, e.g. (-1, 3) is left of row 3.")]
+    public Vector2Int BatteryPort;
+    [Tooltip("One bulb per entry, each one step outside the board.")]
+    public Vector2Int[] BulbPorts;
+    public GameObject BulbPF;
+
     public void DefaultValues()
     {
         LevelConnectDatas = new();

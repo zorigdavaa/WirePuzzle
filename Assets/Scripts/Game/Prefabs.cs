@@ -122,6 +122,23 @@ public class Prefabs : GenericSingleton<Prefabs>
             Destroy(fireWork);
         }
     }
+    /// <summary>Firework sweeping along a line. Visual only.</summary>
+    public void LineEffect(List<GridNode> line)
+    {
+        Vector3 from = line[0].transform.position;
+        Vector3 to = line[^1].transform.position;
+        GameObject fireWork = Instantiate(FireWork, from, Quaternion.LookRotation(to - from), transform);
+        StartCoroutine(LocalCor());
+        IEnumerator LocalCor()
+        {
+            for (float time = 0; time < 0.3f; time += Time.deltaTime)
+            {
+                fireWork.transform.position = Vector3.Lerp(from, to, time / 0.3f);
+                yield return null;
+            }
+            Destroy(fireWork);
+        }
+    }
     public void RunCoroutine(IEnumerator coroutine)
     {
         StartCoroutine(coroutine);

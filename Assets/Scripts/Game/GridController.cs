@@ -454,6 +454,21 @@ public class GridController : MonoBehaviour
         return false;
     }
 
+    /// <summary>Every full column and row, as lists of cells.</summary>
+    public List<List<GridNode>> GetFullLines()
+    {
+        var lines = new List<List<GridNode>>();
+        for (int x = 0; x < X; x++)
+        {
+            if (IsColumnFull(x)) lines.Add(Enumerable.Range(0, Y).Select(y => Grid.GetGridObject(x, y)).ToList());
+        }
+        for (int y = 0; y < Y; y++)
+        {
+            if (IsRowFull(y)) lines.Add(Enumerable.Range(0, X).Select(x => Grid.GetGridObject(x, y)).ToList());
+        }
+        return lines;
+    }
+
     public IEnumerator ColumnRowCheck()
     {
         // HashSet<GridNode> destroyedNodes = new HashSet<GridNode>();
