@@ -6,7 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
-using CandyKitSDK;
+using ZKitSDK;
 #if ANALYTICS_SDKS
 using GameAnalyticsSDK;
 #endif
@@ -199,7 +199,7 @@ namespace ZPackage
                 NextLevel();
                 if (Level % 3 == 0)
                 {
-                    CandyKit.ShowInterstitial("LevelCOmplete");
+                    ZKit.ShowInterstitial("LevelCOmplete");
                 }
                 // GALevelCompleteEvent();
             }
@@ -236,7 +236,7 @@ namespace ZPackage
         }
         void GAStartEvent()
         {
-            FindAnyObjectByType<CKProgressionEvent>().Init();
+            FindAnyObjectByType<ZkProgressionEvent>().Init();
         }
         #endregion
     }

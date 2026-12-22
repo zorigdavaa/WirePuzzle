@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Net.Mime;
-using CandyKitSDK;
+using ZKitSDK;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -226,7 +226,7 @@ public class CanvasManager : GenericSingleton<CanvasManager>
     public void ReviveAD()
     {
         //DISPLAY AD
-        CandyKit.ShowRewardedVideo("Revivde", (complete) =>
+        ZKit.ShowRewardedVideo("Revivde", (complete) =>
         {
             if (complete)
             {

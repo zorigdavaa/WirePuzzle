@@ -15,6 +15,7 @@ public class Level : MonoBehaviour
     public bool isInitialized = false;
     public int DataIndex = 0;
     public int MoveCount = 0;
+    public ChargeBlast Charge { get; private set; }
     // Cache for connect path to avoid expensive recalculation
     private List<GridNode> cachedConnectPath = null;
     private bool connectPathNeedsUpdate = true;
@@ -64,6 +65,11 @@ public class Level : MonoBehaviour
     }
     public void CheckColumnsRows()
     {
+        if (Charge != null)
+        {
+            Charge.Resolve();
+            return;
+        }
         StartCoroutine(NewMethod());
 
         IEnumerator NewMethod()
@@ -128,6 +134,7 @@ public class Level : MonoBehaviour
 
     public bool IsTutorialLevel()
     {
+        if (Data != null && Data.ChargeMode) return false;
         int tutorialLevelCount = Mathf.Max(1, GameConfig.Instance != null ? GameConfig.Instance.TutorialLevelCount : 1);
         return GameManager.Instance != null && GameManager.Instance.Level <= tutorialLevelCount;
     }
@@ -215,6 +222,11 @@ public class Level : MonoBehaviour
         gridController = transform.GetComponentInChildren<GridController>();
         gridController.Init(Data.X, Data.Y);
         SetGridByData();
+        if (Data.ChargeMode)
+        {
+            Charge = gameObject.AddComponent<ChargeBlast>();
+            Charge.Init(this);
+        }
         if (GameManager.Instance)
         {
             // Z.PieceController.SetLevelPieces(levelData.Pieces);
@@ -289,6 +301,8 @@ public class Level : MonoBehaviour
 
         MoveCount--;
         CanvasManager.Instance.UpdateMoveCountText(MoveCount);
+        // In Charge & Blast the last move can win; the win is announced once its bulb lands.
+        if (Charge != null && Charge.Won) return;
         if (MoveCount <= 0)
         {
             Z.GM.GameOver(this, EventArgs.Empty);

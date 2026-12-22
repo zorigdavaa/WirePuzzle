@@ -1,6 +1,6 @@
-//TODO FIRST IMPLEMENT CANDYKITSDK GAMEANALYTICSSDK
+//Requires ZKit and GameAnalytics
 
-using CandyKitSDK;
+using ZKitSDK;
 using GameAnalyticsSDK;
 using UnityEngine;
 using UnityEngine.UI;
@@ -25,12 +25,12 @@ public class IAPShopHandler : MonoBehaviour
     //
     public void Buy(CkProduct product)
     {
-        if (CandyKit.m_IAPManager == null)
+        if (ZKit.m_IAPManager == null)
         {
             Debug.Log($"NO IAP MANAGER");
             return;
         }
-        if (!CandyKit.m_IAPManager.isIAPInitialized)
+        if (!ZKit.m_IAPManager.IsInitialized())
         {
             Debug.Log($"IAP MANAGER NO INITIALIZED");
             return;
@@ -38,7 +38,7 @@ public class IAPShopHandler : MonoBehaviour
         CanvasManager.Instance.SetActiveLoadingScreen(true);
 
         CkProduct succesfulProduct = null;
-        CandyKit.BuyProduct(product.ID, (success) =>
+        ZKit.BuyProduct(product.ID, (success) =>
         {
             if (success)
             {
@@ -60,8 +60,8 @@ public class IAPShopHandler : MonoBehaviour
         {
             if (succesfulProduct.isRemoveADS)
             {
-                PlayerPrefs.SetInt("CkIsPremium", 1);
-                CandyKit.DisableAds();
+                PlayerPrefs.SetInt(ZkConstants.PremiumUserPref, 1);
+                ZKit.DisableAds();
                 CanvasManager.Instance.CloseNoAdsButton();
                 CanvasManager.Instance.SetActiveLoadingScreen(false);
             }

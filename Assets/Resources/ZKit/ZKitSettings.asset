@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b82e127a02b4a13a610b32479be6511, type: 3}
+  m_Name: ZKitSettings
+  m_EditorClassIdentifier: 
+  FacebookAppID: 889176067037771
+  FacebookAppClientToken: 40ba87cc240c6d5320fe40e071a12e3b
+  UseLevelPlayPlacements: 0
+  Android:
+    GameAnalyticsGameKey: 1368589e2cddc84cb5aed1d7d7cee6f8
+    GameAnalyticsGameSecret: 1d502135e21725b8a967c0f063b55ecc54092a0c
+    LevelPlayAppKey: 25696c11d
+    BannerAdUnitId: a8yoq2gxcojosf8b
+    InterstitialAdUnitId: dswo3lgnk778uj5w
+    RewardedVideoAdUnitId: oicru9zht8dwks0z
+    BannerBidFloor: 0
+    InterstitialBidFloor: 0
+    RewardedBidFloor: 0
+    NoAdsProductID: noads
+    Products:
+    - {fileID: 11400000, guid: 169c60515f1333a4cbae06f488f9556a, type: 2}
+  iOS:
+    GameAnalyticsGameKey: 
+    GameAnalyticsGameSecret: 
+    LevelPlayAppKey: 
+    BannerAdUnitId: 
+    InterstitialAdUnitId: 
+    RewardedVideoAdUnitId: 
+    BannerBidFloor: 0
+    InterstitialBidFloor: 0
+    RewardedBidFloor: 0
+    NoAdsProductID: 
+    Products: []
+  AttUsageDescription: Your data will be used to provide you a better and personalized
+    ad experience.
+  AbTestKey: button_color
+  ABTestValues:
+  - control
+  - variant
+  EnableAbTestQaMenu: 0

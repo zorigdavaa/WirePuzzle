@@ -62,7 +62,7 @@ public class PowerUpHandler : MonoBehaviour
     }
     public void BuyPowerUpWithAd(PowerUp powerUp)
     {
-        CandyKitSDK.CandyKit.ShowRewardedVideo("ss", (success) =>
+        ZKitSDK.ZKit.ShowRewardedVideo("ss", (success) =>
         {
             if (success)
             {
