@@ -18,6 +18,9 @@ public class ChargeInput : MonoBehaviour
     float lastAction;
     SpriteRenderer hand;
 
+    // Hard levels are meant to be puzzled out.
+    bool Hints => level.Data.Difficulty <= Difficulty.Normal;
+
     // Level 1 shows the hand for every piece until the first bulb is on.
     bool Teaching => Z.GM.Current == 1 && charge.Collected == 0;
 
@@ -58,7 +61,7 @@ public class ChargeInput : MonoBehaviour
         }
         if (held != null) Drag();
         if (Mb.IsUp && held != null) Drop();
-        if (held == null && !hand.enabled && !ChoosingCell && Time.time - lastAction > (Teaching ? 0.6f : IdleTime)) ShowHand();
+        if (Hints && held == null && !hand.enabled && !ChoosingCell && Time.time - lastAction > (Teaching ? 0.6f : IdleTime)) ShowHand();
     }
 
     void ChooseCell(Vector3 point)

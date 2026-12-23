@@ -18,7 +18,7 @@ MonoBehaviour:
   appIds:
   - 889176067037771
   appLabels:
-  - Connect Wire
+  - Wire Connect
   cookie: 1
   logging: 1
   status: 1

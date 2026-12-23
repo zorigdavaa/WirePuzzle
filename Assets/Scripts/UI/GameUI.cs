@@ -212,6 +212,7 @@ public class GameUI : GenericSingleton<GameUI>
         playedLevel = Z.GM.Current;
         levelText.text = "LEVEL " + playedLevel;
         playText.text = "LEVEL " + Z.GM.Level;
+        ShowDifficulty();
         if (Z.CurrentLevel.Charge != null) CreateGoals(Z.CurrentLevel.Charge.TargetSprites.ToArray());
         SetMoves(Z.CurrentLevel.MoveCount);
         RefreshCoins();
@@ -225,6 +226,85 @@ public class GameUI : GenericSingleton<GameUI>
         startAtOnce = false;
         Play();
     }
+
+    #region Difficulty
+
+    static Difficulty LevelDifficulty => Z.CurrentLevel.Data.Difficulty;
+    static bool IsHard => LevelDifficulty >= Difficulty.Hard;
+    static string HardName => LevelDifficulty == Difficulty.VeryHard ? "VERY HARD" : "HARD";
+    static string HardButton => LevelDifficulty == Difficulty.VeryHard ? "btn_red" : "btn_orange";
+
+    // Hard levels get a badge under the level number and on the play button. Easy ones show nothing.
+    void ShowDifficulty()
+    {
+        if (LevelDifficulty == Difficulty.Normal) levelText.text += "\n<color=#7DF0FF>NORMAL</color>";
+        if (!IsHard) return;
+        CreateBadge(levelText.transform, new Vector2(0, -66), new Vector2(250, 58), HardName);
+        if (playedLevel != Z.GM.Level) return; // the play button starts the newest level
+        playButton.image.sprite = Art.Get(HardButton);
+        CreateBadge(playButton.transform, new Vector2(0, 124), new Vector2(400, 78), HardName + " LEVEL");
+    }
+
+    void CreateBadge(Transform parent, Vector2 position, Vector2 size, string label)
+    {
+        Image badge = CreateImage(parent, HardButton, position, size);
+        badge.type = Image.Type.Sliced;
+        badge.pixelsPerUnitMultiplier = 72 / size.y;
+        CreateImage(badge.transform, "skull", new Vector2(size.y * 0.45f - size.x * 0.5f, 0), Vector2.one * (size.y * 1.15f));
+        CreateLabel(badge.transform, label, new Vector2(size.y * 0.32f, size.y * 0.04f), new Vector2(size.x - size.y * 1.35f, size.y * 0.72f), size.y * 0.6f);
+    }
+
+    // Slides in when a hard level starts, waits a moment and slides out.
+    void ShowHardBanner()
+    {
+        Image banner = CreateImage(transform, null, Vector2.zero, new Vector2(0, 260));
+        banner.name = "HardBanner";
+        banner.rectTransform.anchorMin = new Vector2(0, 0.5f);
+        banner.rectTransform.anchorMax = new Vector2(1, 0.5f);
+        banner.color = LevelDifficulty == Difficulty.VeryHard ? new Color(0.75f, 0.1f, 0.27f, 0.96f) : new Color(0.88f, 0.45f, 0.05f, 0.96f);
+        Image skull = CreateImage(banner.transform, "skull", new Vector2(-355, 0), Vector2.one * 230);
+        CreateLabel(banner.transform, HardName + " LEVEL", new Vector2(110, 0), new Vector2(680, 200), 120);
+        float width = ((RectTransform)transform).rect.width;
+        RectTransform rect = banner.rectTransform;
+        rect.anchoredPosition = new Vector2(-width, 0);
+        DOTween.Sequence().SetLink(banner.gameObject)
+            .Append(rect.DOAnchorPosX(0, 0.35f).SetEase(Ease.OutBack, 0.6f))
+            .Append(skull.transform.DOPunchRotation(new Vector3(0, 0, 18), 0.7f, 6))
+            .AppendInterval(0.25f)
+            .Append(rect.DOAnchorPosX(width, 0.3f).SetEase(Ease.InCubic))
+            .OnComplete(() => Destroy(banner.gameObject));
+        Sfx.Play("bomb", 0.6f);
+        Haptics.Medium();
+    }
+
+    // Neither pictures nor labels made here catch touches.
+    static Image CreateImage(Transform parent, string sprite, Vector2 position, Vector2 size)
+    {
+        var image = new GameObject(sprite ?? "Image", typeof(Image)).GetComponent<Image>();
+        image.transform.SetParent(parent, false);
+        if (sprite != null) image.sprite = Art.Get(sprite);
+        image.raycastTarget = false;
+        image.rectTransform.anchoredPosition = position;
+        image.rectTransform.sizeDelta = size;
+        return image;
+    }
+
+    void CreateLabel(Transform parent, string message, Vector2 position, Vector2 size, float fontSize)
+    {
+        TMP_Text label = Instantiate(playText, parent);
+        foreach (Transform child in label.transform) Destroy(child.gameObject);
+        label.rectTransform.anchorMin = label.rectTransform.anchorMax = label.rectTransform.pivot = Vector2.one * 0.5f;
+        label.rectTransform.anchoredPosition = position;
+        label.rectTransform.sizeDelta = size;
+        label.fontSizeMax = fontSize;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = Color.white;
+        label.raycastTarget = false;
+        label.text = message;
+    }
+
+    #endregion
 
     void OnStateChanged(object sender, GameState state)
     {
@@ -309,6 +389,7 @@ public class GameUI : GenericSingleton<GameUI>
         Z.GM.PlayGame();
         Ads.Banner(true, playedLevel);
         ShowTips();
+        if (IsHard && !PopupOpen) ShowHardBanner();
     }
 
     // First what is new on the board, then boosters that just unlocked.
@@ -382,13 +463,16 @@ public class GameUI : GenericSingleton<GameUI>
                 Transform stars = button.transform.Find("Stars");
                 stars.gameObject.SetActive(level < Z.GM.Level);
                 for (int s = 0; s < 3; s++) stars.GetChild(s).GetComponent<Image>().sprite = Art.Get(s < Progress.Stars(level) ? "star" : "star0");
-                On(button, () => Leave(null, true, level == Z.GM.Level ? 0 : level));
+                On(button, () => GoToLevel(level));
             }
         }
         Open(levelsPopup);
         Canvas.ForceUpdateCanvases();
         levelsScroll.verticalNormalizedPosition = 1 - Mathf.Clamp01((Z.GM.Level - 8f) / Mathf.Max(1, Z.LS.LevelCount - 16));
     }
+
+    /// <summary>Starts a level the player has already reached.</summary>
+    public void GoToLevel(int level) => Leave(null, true, level == Z.GM.Level ? 0 : level);
 
     /// <summary>Reloads the scene, with an ad on the way if one is due.</summary>
     void Leave(string placement, bool play, int replay)
@@ -418,11 +502,15 @@ public class GameUI : GenericSingleton<GameUI>
         }
     }
 
-    public Vector2 GoalScreenPosition(int index)
+    public Vector2 GoalScreenPosition(int index) => ScreenPosition(goalIcons[index].transform);
+
+    public Vector2 MovesScreenPosition => ScreenPosition(movesText.transform);
+
+    Vector2 ScreenPosition(Transform item)
     {
         Canvas canvas = GetComponent<Canvas>().rootCanvas;
         return RectTransformUtility.WorldToScreenPoint(canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera,
-            goalIcons[index].transform.position);
+            item.position);
     }
 
     public void GoalReached(int index)

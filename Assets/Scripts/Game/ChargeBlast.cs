@@ -10,7 +10,9 @@ using Random = UnityEngine.Random;
 /// <summary>
 /// Charge & Blast rules. Devices sit outside the grid, each plugged into one edge cell. When blocks join a
 /// device with its source, it wakes up, is collected, and the shortest path between them bursts. Full lines
-/// also burst. A burst cracks the ice next to it and picks up bonus moves under it. Collect every device
+/// also burst. A burst cracks the ice next to it and picks up bonus moves under it. A wire that reaches a key
+/// opens the locks of its colour. Gates and movers change after every move, see Barriers. A bomb counts down
+/// every move; a burst next to it defuses it, or it goes off and costs moves. Collect every device
 /// before the moves run out. Added by Level when LevelData.ChargeMode is on.
 /// </summary>
 public class ChargeBlast : MonoBehaviour
@@ -71,7 +73,14 @@ public class ChargeBlast : MonoBehaviour
     readonly Dictionary<GridNode, SpriteRenderer> ice = new();
     readonly Dictionary<GridNode, int> iceLeft = new();
     readonly Dictionary<GridNode, SpriteRenderer> bonuses = new();
-    readonly HashSet<GridNode> stones = new();
+    readonly Dictionary<GridNode, int> keyColors = new();
+    readonly Dictionary<GridNode, SpriteRenderer> keys = new();
+    readonly List<(GridNode Cell, int Color, SpriteRenderer Sprite)> locks = new();
+    readonly List<(GridNode Cell, SpriteRenderer Open, SpriteRenderer Closed)> gates = new();
+    readonly List<(SpriteRenderer Block, SpriteRenderer Arrow)> movers = new();
+    readonly Dictionary<GridNode, int> bombLeft = new();
+    readonly Dictionary<GridNode, (SpriteRenderer Block, TextMeshPro Number)> bombs = new();
+    LevelBot bot; // knows the barriers and finds hints
     readonly List<SpriteRenderer> ghosts = new();
 
     #region Setup
@@ -93,7 +102,10 @@ public class ChargeBlast : MonoBehaviour
             foreach (var old in slot.GetComponentsInChildren<Canvas>(true)) old.enabled = false;
             Art.Create("cell", slot.transform, slot.transform.position, 0.98f, -15);
         }
-        foreach (ChargeCell cell in data.Cells ?? Array.Empty<ChargeCell>()) CreateCell(cell);
+        ChargeCell[] cells = data.Cells ?? Array.Empty<ChargeCell>();
+        bot = new LevelBot(grid.X, grid.Y, data.Links, cells);
+        foreach (ChargeCell cell in cells) CreateCell(cell);
+        ShowBarriers(null);
         foreach (ChargeLink link in data.Links) CreateLink(link);
         TargetCount = links.Sum(l => l.Targets.Count);
 
@@ -119,7 +131,6 @@ public class ChargeBlast : MonoBehaviour
         {
             case ChargeCellType.Stone:
                 node.Slot.SetType(SlotType.Blocked);
-                stones.Add(node);
                 Art.Create("stone", transform, position, 0.98f, -5);
                 break;
             case ChargeCellType.Ice:
@@ -129,11 +140,53 @@ public class ChargeBlast : MonoBehaviour
                 ice[node] = Art.Create("ice" + iceLeft[node], transform, position, 0.98f, -5);
                 break;
             case ChargeCellType.Bonus:
-                bonuses[node] = Art.Create("bonus", transform, position, 0.8f, -12);
-                bonuses[node].transform.DOScale(0.88f, 0.7f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine)
+                // Above the blocks: it still waits there until its block bursts.
+                bonuses[node] = Art.Create("bonus", transform, position, 0.66f, 12);
+                bonuses[node].transform.DOScale(0.74f, 0.7f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine)
                     .SetLink(bonuses[node].gameObject);
                 break;
+            case ChargeCellType.GateClosed:
+            case ChargeCellType.GateOpen:
+                gates.Add((node, Art.Create("gate_off", transform, position, 0.96f, -13), Art.Create("gate_on", transform, position, 0.98f, -5)));
+                break;
+            case ChargeCellType.Mover:
+                CreateMover(position, grid.Grid.GetGridObject(cell.To.x, cell.To.y).transform.position);
+                break;
+            case ChargeCellType.Lock:
+            case ChargeCellType.Lock2:
+                node.Slot.SetType(SlotType.Blocked);
+                int color = cell.Type - ChargeCellType.Lock;
+                locks.Add((node, color, Art.Create("lock" + color, transform, position, 0.98f, -5)));
+                break;
+            case ChargeCellType.Bomb:
+                node.Slot.SetType(SlotType.Blocked);
+                bombLeft[node] = cell.Timer;
+                SpriteRenderer block = Art.Create("timebomb", transform, position, 0.98f, -5);
+                bombs[node] = (block, Art.Text(block.transform, position + new Vector3(-0.03f, 0, -0.03f), cell.Timer.ToString(), 5.5f, Color.white, -4));
+                break;
+            case ChargeCellType.Key:
+            case ChargeCellType.Key2:
+                keyColors[node] = cell.Type - ChargeCellType.Key;
+                // Above the blocks, so it is never forgotten under one.
+                keys[node] = Art.Create("key" + keyColors[node], transform, position, 0.8f, 12);
+                keys[node].transform.DORotate(new Vector3(90, 0, 12), 0.6f).From(new Vector3(90, 0, -12)).SetLoops(-1, LoopType.Yoyo)
+                    .SetEase(Ease.InOutSine).SetLink(keys[node].gameObject);
+                break;
         }
+    }
+
+    // A rail with a stop at each end, and the block that slides on it.
+    void CreateMover(Vector3 from, Vector3 to)
+    {
+        Color railColor = new Color(1f, 0.62f, 0.18f, 0.55f);
+        LineRenderer rail = Art.Line(transform, 0.1f, -12, railColor);
+        rail.positionCount = 2;
+        rail.SetPositions(new[] { from, to });
+        Art.Create("dot", transform, from, 0.26f, -12, railColor);
+        Art.Create("dot", transform, to, 0.26f, -12, railColor);
+        SpriteRenderer block = Art.Create("barrier", transform, from, 0.98f, -4);
+        SpriteRenderer arrow = Art.Create("arrow", block.transform, from, 0.5f, -3);
+        movers.Add((block, arrow));
     }
 
     void CreateLink(ChargeLink data)
@@ -344,8 +397,7 @@ public class ChargeBlast : MonoBehaviour
         // Everything is read before anything is removed, so one piece can complete several paths and lines.
         var reached = links.SelectMany(l => l.Targets.Where(t => !t.Collected && l.Parents.ContainsKey(t.Cell)).Select(t => (Link: l, Target: t))).ToList();
         List<List<GridNode>> lines = FullLines(FilledCells());
-        if (reached.Count == 0 && lines.Count == 0) return;
-
+        List<GridNode> wiredKeys = keys.Keys.Where(k => links.Any(l => l.Parents.ContainsKey(k))).ToList();
         var delays = new Dictionary<GridNode, float>();
         foreach (var (link, target) in reached)
         {
@@ -356,15 +408,9 @@ public class ChargeBlast : MonoBehaviour
             FlashPath(path.Select(c => c.transform.position).Prepend(link.Position).Append(target.Position).ToArray(), link.Info.Color);
             Collect(link, target);
         }
-        foreach (var line in lines)
-        {
-            for (int i = 0; i < line.Count; i++)
-            {
-                if (line[i].Slot.IsFilled()) delays.TryAdd(line[i], 0.04f * i);
-            }
-            FlashLine(line);
-        }
+        AddLines(lines, delays);
         Burst(delays);
+        foreach (GridNode key in wiredKeys) CollectKey(key, GrowTime);
 
         if (reached.Count > 0) { Sfx.Play("connect"); Haptics.Medium(); }
         if (reached.Count > 1)
@@ -373,10 +419,16 @@ public class ChargeBlast : MonoBehaviour
             AddMoves(reached.Count - 1);
             ShowPopup($"COMBO x{reached.Count}!", $"+{reached.Count - 1} move{(reached.Count > 2 ? "s" : "")}");
         }
-        else if (reached.Count == 0) ShowPopup(lines.Count > 1 ? "DOUBLE CLEAR!" : "CLEAR!", null);
+        else if (reached.Count == 0 && lines.Count > 0) ShowPopup(lines.Count > 1 ? "DOUBLE CLEAR!" : "CLEAR!", null);
 
+        bool finished = links.All(l => l.Done);
+        if (!finished)
+        {
+            TickBombs();
+            MoveBarriers(delays);
+        }
         RefreshLive();
-        if (!Won && links.All(l => l.Done))
+        if (!Won && finished)
         {
             Won = true;
             DOVirtual.DelayedCall(GrowTime + DeviceShowTime + FlyTime + 0.6f, () =>
@@ -386,10 +438,22 @@ public class ChargeBlast : MonoBehaviour
         }
     }
 
+    void AddLines(List<List<GridNode>> lines, Dictionary<GridNode, float> delays)
+    {
+        foreach (var line in lines)
+        {
+            for (int i = 0; i < line.Count; i++)
+            {
+                if (line[i].Slot.IsFilled()) delays.TryAdd(line[i], 0.04f * i);
+            }
+            FlashLine(line);
+        }
+    }
+
     void AddMoves(int count)
     {
         level.MoveCount += count;
-        GameUI.Instance?.SetMoves(level.MoveCount, true);
+        level.ShowMoveCount(true);
     }
 
     // Cells are free at once; each block stays visible until its turn to pop.
@@ -412,20 +476,75 @@ public class ChargeBlast : MonoBehaviour
             if (bonuses.Remove(cell, out SpriteRenderer bonus))
             {
                 level.MoveCount += BonusMoves;
+                MovesOnTheWay += BonusMoves;
                 DOVirtual.DelayedCall(delay, () =>
                 {
-                    Rise(position, $"+{BonusMoves} moves", new Color(1f, 0.87f, 0.25f));
                     Destroy(bonus.gameObject);
-                    Sfx.Play("coin");
-                    GameUI.Instance?.SetMoves(level.MoveCount, true);
+                    FlyToMoves(position);
                 }, false).SetLink(gameObject);
             }
+            CollectKey(cell, delay);
             foreach (GridNode next in Beside(cell))
             {
                 if (iceLeft.ContainsKey(next) && (!cracked.TryGetValue(next, out float at) || at > delay)) cracked[next] = delay;
+                DefuseBomb(next, delay);
             }
         }
         foreach (var (cell, delay) in cracked) CrackIce(cell, 1, delay);
+    }
+
+    /// <summary>Bonus moves that are won but still flying to the counter.</summary>
+    public int MovesOnTheWay { get; private set; }
+
+    // "+2" pops out of the block and flies to the moves counter, which goes up when it lands.
+    void FlyToMoves(Vector3 position)
+    {
+        Color gold = new Color(1f, 0.87f, 0.25f);
+        TextMeshPro text = Art.Text(transform, position, $"+{BonusMoves}", 9, gold, 42);
+        text.transform.localScale = Vector3.zero;
+        Flare(position, 2.5f, gold, 0.35f);
+        Sfx.Play("coin");
+        Vector3 goal = GameUI.Instance != null ? ToBoard(GameUI.Instance.MovesScreenPosition) : position;
+        DOTween.Sequence().SetLink(text.gameObject)
+            .Append(text.transform.DOScale(1.2f, 0.25f).SetEase(Ease.OutBack))
+            .AppendInterval(0.15f)
+            .Append(text.transform.DOMove(goal, 0.55f).SetEase(Ease.InQuad))
+            .Join(text.transform.DOScale(0.8f, 0.55f))
+            .OnComplete(() =>
+            {
+                MovesOnTheWay -= BonusMoves;
+                level.ShowMoveCount(true);
+                Sfx.Play("star", 0.7f);
+                Destroy(text.gameObject);
+            });
+    }
+
+    void CollectKey(GridNode cell, float delay)
+    {
+        if (!keys.Remove(cell, out SpriteRenderer key)) return;
+        int color = keyColors[cell];
+        bot.Opened[color] = true;
+        Color shine = color == 0 ? new Color(1f, 0.8f, 0.25f) : new Color(0.35f, 0.82f, 1f);
+        key.transform.DOKill();
+        key.sortingOrder = 26;
+        key.transform.DOScale(1.3f, 0.25f).SetDelay(delay).SetEase(Ease.OutBack).SetLink(key.gameObject);
+        DOVirtual.DelayedCall(delay, () =>
+        {
+            Sfx.Play("star");
+            Ring(cell.transform.position, shine);
+            Rise(cell.transform.position, "Unlocked!", shine);
+        }, false).SetLink(key.gameObject);
+        key.DOFade(0, 0.25f).SetDelay(delay + 0.4f).SetLink(key.gameObject).OnComplete(() => Destroy(key.gameObject));
+        foreach (var item in locks.Where(l => l.Color == color).ToList())
+        {
+            locks.Remove(item);
+            item.Cell.Slot.SetType(SlotType.Empty);
+            DOVirtual.DelayedCall(delay + 0.35f, () =>
+            {
+                Shards(item.Cell.transform.position, shine);
+                Destroy(item.Sprite.gameObject);
+            }, false).SetLink(item.Sprite.gameObject);
+        }
     }
 
     void CrackIce(GridNode cell, int damage, float delay)
@@ -450,6 +569,144 @@ public class ChargeBlast : MonoBehaviour
             }
         }, false).SetLink(gameObject);
     }
+
+    #endregion
+
+    #region Bombs
+
+    void DefuseBomb(GridNode cell, float delay)
+    {
+        if (!bombs.Remove(cell, out var bomb)) return;
+        bombLeft.Remove(cell);
+        cell.Slot.SetType(SlotType.Empty);
+        bomb.Block.transform.DOKill();
+        DOVirtual.DelayedCall(delay + 0.05f, () =>
+        {
+            Vector3 position = cell.transform.position;
+            Shards(position, new Color(0.79f, 0.74f, 1f));
+            Rise(position, "Defused!", new Color(0.55f, 1f, 0.6f));
+            Sfx.Play("star", 0.8f);
+            Destroy(bomb.Block.gameObject);
+        }, false).SetLink(bomb.Block.gameObject);
+    }
+
+    void TickBombs()
+    {
+        foreach (GridNode cell in bombs.Keys.ToList())
+        {
+            int left = --bombLeft[cell];
+            var (block, number) = bombs[cell];
+            if (left <= 0)
+            {
+                Explode(cell);
+                continue;
+            }
+            number.text = left.ToString();
+            if (left > 3) continue;
+            number.color = new Color(1f, 0.45f, 0.5f);
+            block.transform.DOKill(true);
+            block.transform.DOPunchScale(Vector3.one * 0.25f, 0.4f, 5).SetLink(block.gameObject);
+        }
+    }
+
+    void Explode(GridNode cell)
+    {
+        Vector3 position = cell.transform.position;
+        Destroy(bombs[cell].Block.gameObject);
+        bombs.Remove(cell);
+        bombLeft.Remove(cell);
+        cell.Slot.SetType(SlotType.Empty);
+        // The move just made is still to be taken off, see Level.NotifyPiecePlaced.
+        level.MoveCount = Mathf.Max(1, level.MoveCount - LevelBot.BombMoves);
+        Flare(position, 5, new Color(1f, 0.55f, 0.2f), 0.45f);
+        Ring(position, Color.white);
+        Shards(position, new Color(1f, 0.6f, 0.2f));
+        Rise(position, $"-{LevelBot.BombMoves} moves", new Color(1f, 0.45f, 0.5f));
+        Shake();
+        Sfx.Play("bomb");
+        Haptics.Heavy();
+    }
+
+    #endregion
+
+    #region Barriers
+
+    int Number(GridNode cell) => cell.Y * grid.X + cell.X;
+    GridNode CellAt(int number) => grid.Grid.GetGridObject(number % grid.X, number / grid.X);
+
+    // Tells the bot what the board looks like now.
+    void UpdateBot()
+    {
+        foreach (Slot slot in grid.Slots)
+        {
+            GridNode cell = slot.GetComponent<GridNode>();
+            bot.Filled[Number(cell)] = slot.IsFilled();
+            bot.Ice[Number(cell)] = iceLeft.TryGetValue(cell, out int left) ? left : 0;
+            bot.Timers[Number(cell)] = bombLeft.TryGetValue(cell, out int time) ? time : 0;
+        }
+        for (int l = 0; l < links.Count; l++)
+            for (int t = 0; t < links[l].Targets.Count; t++) bot.Collected[l][t] = links[l].Targets[t].Collected;
+    }
+
+    void MoveBarriers(Dictionary<GridNode, float> bursting)
+    {
+        if (gates.Count == 0 && movers.Count == 0) return;
+        UpdateBot();
+        bot.Barriers.Step(bot.Filled);
+        ShowBarriers(bursting);
+        // A barrier can close the last gap in a line.
+        List<List<GridNode>> lines = FullLines(FilledCells());
+        if (lines.Count == 0) return;
+        var delays = new Dictionary<GridNode, float>();
+        AddLines(lines, delays);
+        Burst(delays);
+        ShowBarriers(bursting); // the arrows may point elsewhere now
+    }
+
+    // Makes slots and pictures match the barriers. Those moving onto bursting blocks wait for them.
+    void ShowBarriers(Dictionary<GridNode, float> bursting)
+    {
+        UpdateBot();
+        Barriers barriers = bot.Barriers;
+        bool first = bursting == null;
+        float Wait(GridNode cell) => !first && bursting.TryGetValue(cell, out float delay) ? delay + 0.1f : 0.1f;
+        foreach (Barriers.Mover mover in barriers.Movers)
+            foreach (int number in mover.Rail) SetBlocked(CellAt(number), barriers.Closed[number]);
+        foreach (var (cell, open, closed) in gates)
+        {
+            bool shut = barriers.Closed[Number(cell)];
+            SetBlocked(cell, shut);
+            closed.transform.DOKill();
+            float size = shut ? 0.98f : 0;
+            if (first) closed.transform.localScale = Vector3.one * size;
+            else closed.transform.DOScale(size, 0.22f).SetDelay(shut ? Wait(cell) : 0).SetEase(shut ? Ease.OutBack : Ease.InBack).SetLink(closed.gameObject);
+        }
+        for (int i = 0; i < movers.Count; i++)
+        {
+            Barriers.Mover mover = barriers.Movers[i];
+            GridNode cell = CellAt(mover.Cell);
+            var (block, arrow) = movers[i];
+            block.transform.DOKill();
+            if (first) block.transform.position = cell.transform.position;
+            else block.transform.DOMove(cell.transform.position, 0.25f).SetDelay(Wait(cell)).SetEase(Ease.InOutQuad).SetLink(block.gameObject);
+            int way = barriers.NextWay(mover, bot.Filled);
+            arrow.enabled = barriers.CanGo(mover, way, bot.Filled);
+            if (!arrow.enabled) continue;
+            Vector3 to = CellAt(mover.Rail[mover.At + way]).transform.position - cell.transform.position;
+            arrow.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(to.z, to.x) * Mathf.Rad2Deg);
+            arrow.transform.localPosition = new Vector3(to.x, to.z, 0).normalized * 0.52f;
+        }
+    }
+
+    static void SetBlocked(GridNode cell, bool blocked)
+    {
+        SlotType type = blocked ? SlotType.Blocked : SlotType.Empty;
+        if (cell.Slot.type != type) cell.Slot.SetType(type);
+    }
+
+    #endregion
+
+    #region Collecting
 
     void Collect(Link link, Target target)
     {
@@ -509,7 +766,7 @@ public class ChargeBlast : MonoBehaviour
 
     #region Boosters and revive
 
-    /// <summary>Clears a 3x3 area, ice included. Stones stay.</summary>
+    /// <summary>Clears a 3x3 area, ice and bombs included, and picks up keys. Stones, locks and barriers stay.</summary>
     public void Bomb(GridNode center)
     {
         SpriteRenderer bomb = Art.Create("bomb", transform, center.transform.position, 0.2f, 30);
@@ -528,6 +785,12 @@ public class ChargeBlast : MonoBehaviour
                     .Where(c => Mathf.Abs(c.X - center.X) <= 1 && Mathf.Abs(c.Y - center.Y) <= 1).ToList();
                 foreach (GridNode cell in area.Where(iceLeft.ContainsKey)) CrackIce(cell, 9, 0);
                 Burst(area.Where(c => c.Slot.IsFilled()).ToDictionary(c => c, c => 0.03f * (Mathf.Abs(c.X - center.X) + Mathf.Abs(c.Y - center.Y))));
+                foreach (GridNode cell in area)
+                {
+                    CollectKey(cell, 0);
+                    DefuseBomb(cell, 0);
+                }
+                if (movers.Count > 0) ShowBarriers(new());
                 RefreshLive();
                 Z.PieceController.CheckGameOver();
             });
@@ -578,63 +841,19 @@ public class ChargeBlast : MonoBehaviour
         }
     }
 
-    /// <summary>The placement that brings the devices closest to their sources.</summary>
+    /// <summary>The placement that brings the devices and keys closest to their sources.</summary>
     public bool FindHint(out Piece bestPiece, out List<GridNode> bestCells)
     {
         bestPiece = null;
         bestCells = null;
-        float best = float.MinValue;
-        HashSet<GridNode> filled = FilledCells();
-        foreach (Piece piece in Z.PieceController.GetPieces())
-        {
-            List<Vector2> offsets = piece.GetNodesAsOffset();
-            foreach (Slot slot in grid.Slots)
-            {
-                var start = slot.GetComponent<GridNode>();
-                var cells = new List<GridNode> { start };
-                cells.AddRange(offsets.Select(o => grid.Grid.GetGridObject(start.X + (int)o.x, start.Y + (int)o.y)));
-                if (cells.Any(c => c == null || !c.Slot.IsFree())) continue;
-                var after = new HashSet<GridNode>(filled);
-                after.UnionWith(cells);
-                float score = -after.Count * 0.12f;
-                foreach (Link link in links.Where(l => !l.Done))
-                {
-                    var missing = Missing(link.Entry, after);
-                    foreach (Target target in link.Targets.Where(t => !t.Collected))
-                    {
-                        float left = missing.TryGetValue(target.Cell, out int m) ? m : 50;
-                        score += left == 0 ? 20 : 8 / left - left * 0.5f;
-                    }
-                }
-                if (score <= best) continue;
-                best = score;
-                bestPiece = piece;
-                bestCells = cells;
-            }
-        }
-        return bestPiece != null;
-    }
-
-    // Blocks still needed to join each cell with the start. Ice counts as extra work, stones are walls.
-    Dictionary<GridNode, int> Missing(GridNode start, HashSet<GridNode> filled)
-    {
-        int Cost(GridNode cell) => filled.Contains(cell) ? 0 : iceLeft.TryGetValue(cell, out int left) ? 1 + left * 2 : 1;
-        var missing = new Dictionary<GridNode, int> { [start] = Cost(start) };
-        var queue = new Queue<GridNode>();
-        queue.Enqueue(start);
-        while (queue.Count > 0)
-        {
-            GridNode cell = queue.Dequeue();
-            foreach (GridNode next in Beside(cell))
-            {
-                if (stones.Contains(next)) continue;
-                int cost = missing[cell] + Cost(next);
-                if (missing.TryGetValue(next, out int known) && known <= cost) continue;
-                missing[next] = cost;
-                queue.Enqueue(next);
-            }
-        }
-        return missing;
+        UpdateBot();
+        List<Piece> pieces = Z.PieceController.GetPieces();
+        int[][][] spots = pieces.Select(piece => bot.Placements(piece.GetNodesAsOffset()
+            .Select(o => new Vector2Int((int)o.x, (int)o.y)).Prepend(Vector2Int.zero).ToArray())).ToArray();
+        if (!bot.FindBest(spots, out int best, out int[] spot)) return false;
+        bestPiece = pieces[best];
+        bestCells = spot.Select(CellAt).ToList();
+        return true;
     }
 
     #endregion

@@ -16,6 +16,7 @@ public class LevelData : ScriptableObject
     public float PieceScale;
     public int PieceCount;
     public int MoveCount = 25;
+    public Difficulty Difficulty;
 
     [Header("Charge & Blast")]
     [Tooltip("Devices sit outside the grid; connect them with blocks to light them up.")]
@@ -129,11 +130,16 @@ public class ChargeLink
     public Vector2Int[] Targets;
 }
 
-public enum ChargeCellType { None, Stone, Ice, ThickIce, Bonus }
+/// <summary>The order is saved in level files: only add to the end. Lock and Key belong together, Lock2 and Key2 too.</summary>
+public enum ChargeCellType { None, Stone, Ice, ThickIce, Bonus, GateClosed, GateOpen, Mover, Lock, Lock2, Key, Key2, Bomb }
 
 [Serializable]
 public class ChargeCell
 {
     public Vector2Int Position;
     public ChargeCellType Type;
+    [Tooltip("Mover only: the other end of its rail, in the same row or column.")]
+    public Vector2Int To;
+    [Tooltip("Bomb only: explodes after this many moves.")]
+    public int Timer;
 }

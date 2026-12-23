@@ -136,10 +136,12 @@ public class Level : MonoBehaviour
         ShowMoveCount();
     }
 
-    void ShowMoveCount()
+    /// <summary>Updates the counter. Bonus moves count once they have landed on it.</summary>
+    public void ShowMoveCount(bool celebrate = false)
     {
-        if (GameUI.Instance != null) GameUI.Instance.SetMoves(MoveCount);
-        if (CanvasManager.Instance != null) CanvasManager.Instance.UpdateMoveCountText(MoveCount);
+        int shown = Charge != null ? MoveCount - Charge.MovesOnTheWay : MoveCount;
+        if (GameUI.Instance != null) GameUI.Instance.SetMoves(shown, celebrate);
+        if (CanvasManager.Instance != null) CanvasManager.Instance.UpdateMoveCountText(shown);
     }
 
     public bool IsTutorialLevel()

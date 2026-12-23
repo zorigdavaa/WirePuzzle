@@ -11,13 +11,13 @@
     <package>com.facebook.android:facebook-share:[18.0.0,19)</package>
     <package>com.google.android.gms:play-services-ads-identifier:18.1.0</package>
     <package>com.parse.bolts:bolts-android:1.4.0</package>
-    <package>com.unity3d.ads-mediation:mediation-sdk:9.7.0</package>
-    <package>com.unity3d.ads-mediation:unityads-adapter:5.15.0</package>
+    <package>com.unity3d.ads-mediation:mediation-sdk:9.8.0</package>
+    <package>com.unity3d.ads-mediation:unityads-adapter:5.17.0</package>
   </packages>
   <files />
   <settings>
     <setting name="androidAbis" value="arm64-v8a,armeabi-v7a" />
-    <setting name="bundleId" value="com.ZapWaveGames.ConnectWire" />
+    <setting name="bundleId" value="com.ZapWaveGames.WireConnect" />
     <setting name="explodeAars" value="True" />
     <setting name="gradleBuildEnabled" value="True" />
     <setting name="gradlePropertiesTemplateEnabled" value="True" />
