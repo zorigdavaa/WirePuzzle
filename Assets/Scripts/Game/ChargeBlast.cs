@@ -51,7 +51,9 @@ public class ChargeBlast : MonoBehaviour
     const int BonusMoves = 2;
 
     // Layout in canvas units (the UI is 1080 wide, or 1920 tall on wide screens).
-    const float TopSpace = 350, BottomSpace = 370, TrayHeight = 270;
+    const float TrayHeight = 270;
+    /// <summary>Room kept free for the top bar and the boosters. CreativeDirector hides those and needs less.</summary>
+    public static float TopSpace = 350, BottomSpace = 370;
 
     public bool Won { get; private set; }
     /// <summary>True while the last move plays out, so nothing more can be placed.</summary>
