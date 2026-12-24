@@ -6,6 +6,7 @@ using UnityEngine;
 public static class Art
 {
     static readonly Dictionary<string, Sprite> sprites = new();
+    static readonly Dictionary<string, Material> particleMaterials = new();
     static TMP_FontAsset font;
     static Material lineMaterial;
 
@@ -45,6 +46,14 @@ public static class Art
         line.sortingOrder = order;
         line.positionCount = 0;
         return line;
+    }
+
+    /// <summary>Draws particles with one of the sprites.</summary>
+    public static Material ParticleMaterial(string image)
+    {
+        if (particleMaterials.TryGetValue(image, out Material material) && material != null) return material;
+        material = new Material(Shader.Find("Sprites/Default")) { mainTexture = Get(image).texture };
+        return particleMaterials[image] = material;
     }
 
     public static TextMeshPro Text(Transform parent, Vector3 position, string message, float size, Color color, int order)

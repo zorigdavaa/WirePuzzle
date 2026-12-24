@@ -70,6 +70,13 @@ public class ChargeBlast : MonoBehaviour
     float fittedAspect;
     int lastColor = -1;
     int landed;
+    int streak; // moves in a row that cleared something
+    Juice juice;
+    readonly List<Transform> tiles = new(); // what pops up when the level starts
+    readonly List<SpriteRenderer> lineGhosts = new();
+    readonly List<LineRenderer> previewWires = new();
+    readonly HashSet<Target> previewed = new();
+    static readonly string[] praise = { "NICE!", "GREAT!", "AMAZING!", "UNSTOPPABLE!" };
 
     readonly List<Link> links = new();
     readonly Dictionary<GridNode, SpriteRenderer> ice = new();
@@ -92,6 +99,8 @@ public class ChargeBlast : MonoBehaviour
         level = owner;
         grid = owner.gridController;
         LevelData data = owner.Data;
+        juice = new GameObject("Juice").AddComponent<Juice>();
+        juice.transform.SetParent(transform, false);
 
         background = Art.Create("bg", transform, Vector3.down, 1, -100);
         SpriteRenderer board = Art.Create("board", transform, BoardCenter(), 1, -20);
@@ -102,7 +111,7 @@ public class ChargeBlast : MonoBehaviour
         {
             foreach (var old in slot.GetComponentsInChildren<Renderer>(true)) old.enabled = false;
             foreach (var old in slot.GetComponentsInChildren<Canvas>(true)) old.enabled = false;
-            Art.Create("cell", slot.transform, slot.transform.position, 0.98f, -15);
+            tiles.Add(Art.Create("cell", slot.transform, slot.transform.position, 0.98f, -15).transform);
         }
         ChargeCell[] cells = data.Cells ?? Array.Empty<ChargeCell>();
         bot = new LevelBot(grid.X, grid.Y, data.Links, cells);
@@ -133,13 +142,14 @@ public class ChargeBlast : MonoBehaviour
         {
             case ChargeCellType.Stone:
                 node.Slot.SetType(SlotType.Blocked);
-                Art.Create("stone", transform, position, 0.98f, -5);
+                tiles.Add(Art.Create("stone", transform, position, 0.98f, -5).transform);
                 break;
             case ChargeCellType.Ice:
             case ChargeCellType.ThickIce:
                 node.Slot.SetType(SlotType.Ice);
                 iceLeft[node] = cell.Type == ChargeCellType.Ice ? 1 : 2;
                 ice[node] = Art.Create("ice" + iceLeft[node], transform, position, 0.98f, -5);
+                tiles.Add(ice[node].transform);
                 break;
             case ChargeCellType.Bonus:
                 // Above the blocks: it still waits there until its block bursts.
@@ -159,6 +169,7 @@ public class ChargeBlast : MonoBehaviour
                 node.Slot.SetType(SlotType.Blocked);
                 int color = cell.Type - ChargeCellType.Lock;
                 locks.Add((node, color, Art.Create("lock" + color, transform, position, 0.98f, -5)));
+                tiles.Add(locks[^1].Sprite.transform);
                 break;
             case ChargeCellType.Bomb:
                 node.Slot.SetType(SlotType.Blocked);
@@ -278,6 +289,7 @@ public class ChargeBlast : MonoBehaviour
         float ToWorld(float fromBottom) => (fromBottom - canvasHeight * 0.5f) / CellPixels;
         float cameraZ = center.z - ToWorld(bottom + TrayHeight + room * 0.5f);
         cam.transform.position = new Vector3(center.x, cameraHeight, cameraZ);
+        juice.CenterOn(new Vector3(center.x, -0.5f, cameraZ));
 
         float width = Mathf.Min(canvasWidth, 1080);
         for (int i = 0; i < traySlots.Length; i++)
@@ -395,6 +407,7 @@ public class ChargeBlast : MonoBehaviour
     public void Resolve()
     {
         ShowGhost(null);
+        List<GridNode> dark = FilledCells().Where(c => !c.Slot.Obj.Wired).ToList();
         RefreshLive();
         // Everything is read before anything is removed, so one piece can complete several paths and lines.
         var reached = links.SelectMany(l => l.Targets.Where(t => !t.Collected && l.Parents.ContainsKey(t.Cell)).Select(t => (Link: l, Target: t))).ToList();
@@ -411,15 +424,31 @@ public class ChargeBlast : MonoBehaviour
             Collect(link, target);
         }
         AddLines(lines, delays);
+        bool cleared = delays.Count > 0;
+        streak = cleared ? streak + 1 : 0;
+        if (!cleared) ShowPower(dark.Where(c => c.Slot.Obj.Wired).ToList());
         Burst(delays);
         foreach (GridNode key in wiredKeys) CollectKey(key, GrowTime);
 
-        if (reached.Count > 0) { Sfx.Play("connect"); Haptics.Medium(); }
+        if (reached.Count > 0) Sfx.Play("connect", 1, Mathf.Pow(2, Mathf.Min(streak - 1, 5) / 12f));
+        if (reached.Count > 2) Haptics.Heavy();
+        else if (cleared) Haptics.Medium();
+        if (reached.Count + lines.Count > 1)
+        {
+            float strength = 0.05f * Mathf.Min(reached.Count + lines.Count, 4);
+            DOVirtual.DelayedCall(reached.Count > 0 ? GrowTime : 0, () => Shake(strength), false).SetLink(gameObject);
+        }
         if (reached.Count > 1)
         {
             // Waking several devices with one piece gives a move back for each extra one.
             AddMoves(reached.Count - 1);
             ShowPopup($"COMBO x{reached.Count}!", $"+{reached.Count - 1} move{(reached.Count > 2 ? "s" : "")}");
+            Cheer(6 + 6 * reached.Count);
+        }
+        else if (streak > 1)
+        {
+            ShowPopup(praise[Mathf.Min(streak - 2, praise.Length - 1)], $"{streak} in a row");
+            if (streak > 2) Cheer(4 * Mathf.Min(streak, 6));
         }
         else if (reached.Count == 0 && lines.Count > 0) ShowPopup(lines.Count > 1 ? "DOUBLE CLEAR!" : "CLEAR!", null);
 
@@ -433,7 +462,9 @@ public class ChargeBlast : MonoBehaviour
         if (!Won && finished)
         {
             Won = true;
-            DOVirtual.DelayedCall(GrowTime + DeviceShowTime + FlyTime + 0.6f, () =>
+            float home = GrowTime + DeviceShowTime + FlyTime;
+            DOVirtual.DelayedCall(home + 0.05f, Celebrate, false).SetLink(gameObject);
+            DOVirtual.DelayedCall(home + 1.1f, () =>
             {
                 if (Z.IsPlaying) Z.GM.LevelComplete(this, 0);
             }, false).SetLink(gameObject);
@@ -462,8 +493,13 @@ public class ChargeBlast : MonoBehaviour
     void Burst(Dictionary<GridNode, float> delays)
     {
         var cracked = new Dictionary<GridNode, float>();
+        // Blocks that pop later sound higher, and a streak starts higher.
+        List<float> order = delays.Values.Distinct().OrderBy(d => d).ToList();
+        int key = Mathf.Clamp(streak - 1, 0, 5);
         foreach (var (cell, delay) in delays)
         {
+            int step = order.BinarySearch(delay);
+            if (order.Count > 10) step = step * 9 / (order.Count - 1);
             Node block = cell.Slot.Obj;
             cell.Slot.Obj = null;
             Vector3 position = cell.transform.position;
@@ -472,7 +508,7 @@ public class ChargeBlast : MonoBehaviour
                 Color color = block.BurstColor;
                 block.Pop();
                 Shards(position, color);
-                Sfx.Play("pop", 0.55f, Random.Range(0.92f, 1.25f));
+                Sfx.Play("pop", 0.55f, Juice.Note(step, key));
             }, false).SetLink(block.gameObject);
 
             if (bonuses.Remove(cell, out SpriteRenderer bonus))
@@ -717,6 +753,9 @@ public class ChargeBlast : MonoBehaviour
         Transform device = target.Device.transform;
         bool rocket = target.Sprite == "rocket";
         device.DOKill();
+        device.SetPositionAndRotation(target.Position, Quaternion.Euler(90, 0, 0)); // it may still be moving in
+        target.Device.DOKill();
+        target.Device.color = Color.white;
         Sequence show = DOTween.Sequence().SetLink(device.gameObject)
             .AppendInterval(GrowTime)
             .AppendCallback(() =>
@@ -727,6 +766,7 @@ public class ChargeBlast : MonoBehaviour
                 Flare(target.Position, 4.5f, link.Info.Color, 0.5f);
                 Ring(target.Position, link.Info.Color);
                 Rise(target.Position, link.Info.Cheer, Color.white);
+                juice.Spark(target.Position, Color.Lerp(link.Info.Color, Color.white, 0.4f), 12, 7);
                 Sfx.Play(link.Info.Sound);
                 if (link.Done)
                 {
@@ -805,8 +845,8 @@ public class ChargeBlast : MonoBehaviour
         if (!AnyPieceFits())
         {
             Burst(FilledCells().ToDictionary(c => c, c => 0.03f * (c.X + c.Y)));
-            RefreshLive();
         }
+        RefreshLive(); // also brings the colors back, see GoDark
     }
 
     public bool AnyPieceFits() => Z.PieceController.GetPieces().Any(p => grid.IsPlaceAbleSomeWhere(p, out _));
@@ -820,6 +860,9 @@ public class ChargeBlast : MonoBehaviour
     {
         int count = cells?.Count ?? 0;
         Color color = new Color(1, 1, 1, 0.4f);
+        int wires = 0;
+        var reached = new HashSet<Target>();
+        var full = new List<GridNode>();
         if (count > 0)
         {
             HashSet<GridNode> filled = FilledCells();
@@ -827,11 +870,31 @@ public class ChargeBlast : MonoBehaviour
             foreach (Link link in links.Where(l => !l.Done))
             {
                 var parents = Flood(link, filled);
-                if (!link.Targets.Any(t => !t.Collected && parents.ContainsKey(t.Cell))) continue;
-                color = link.Info.Color;
-                color.a = 0.8f;
-                break;
+                foreach (Target target in link.Targets.Where(t => !t.Collected && parents.ContainsKey(t.Cell)))
+                {
+                    reached.Add(target);
+                    color = link.Info.Color;
+                    color.a = 0.8f;
+                    PreviewWire(wires++, link, target, parents);
+                }
             }
+            full = LinesWith(cells);
+        }
+        for (int i = wires; i < previewWires.Count; i++) previewWires[i].enabled = false;
+        // A device about to be connected gets excited.
+        foreach (Target target in reached.Where(t => !previewed.Contains(t)))
+        {
+            Transform device = target.Device.transform;
+            DOTween.Kill(target, true);
+            device.DOPunchRotation(new Vector3(0, 0, 16), 0.5f, 8).SetId(target).SetLink(device.gameObject);
+        }
+        previewed.Clear();
+        previewed.UnionWith(reached);
+        while (lineGhosts.Count < full.Count) lineGhosts.Add(Art.Create("live", transform, Vector3.zero, 0.98f, 3, new Color(1, 1, 1, 0.55f)));
+        for (int i = 0; i < lineGhosts.Count; i++)
+        {
+            lineGhosts[i].enabled = i < full.Count;
+            if (i < full.Count) lineGhosts[i].transform.position = full[i].transform.position;
         }
         while (ghosts.Count < count) ghosts.Add(Art.Create("live", transform, Vector3.zero, 0.94f, -3));
         for (int i = 0; i < ghosts.Count; i++)
@@ -841,6 +904,35 @@ public class ChargeBlast : MonoBehaviour
             ghosts[i].transform.position = cells[i].transform.position;
             ghosts[i].color = color;
         }
+    }
+
+    // Blocks that would burst as full lines once these cells are filled.
+    List<GridNode> LinesWith(List<GridNode> cells)
+    {
+        var placed = new HashSet<GridNode>(cells);
+        var result = new HashSet<GridNode>();
+        var columns = Enumerable.Range(0, grid.X).Select(x => Enumerable.Range(0, grid.Y).Select(y => grid.Grid.GetGridObject(x, y)));
+        var rows = Enumerable.Range(0, grid.Y).Select(y => Enumerable.Range(0, grid.X).Select(x => grid.Grid.GetGridObject(x, y)));
+        foreach (List<GridNode> line in columns.Concat(rows).Select(l => l.ToList()))
+        {
+            if (line.Any(placed.Contains) && line.All(c => placed.Contains(c) || !c.Slot.IsFree()))
+                result.UnionWith(line.Where(c => placed.Contains(c) || c.Slot.IsFilled()));
+        }
+        return result.ToList();
+    }
+
+    // The way the power would take.
+    void PreviewWire(int index, Link link, Target target, Dictionary<GridNode, GridNode> parents)
+    {
+        if (index == previewWires.Count) previewWires.Add(Art.Line(transform, 0.14f, 11, Color.white));
+        var points = new List<Vector3> { target.Position };
+        for (GridNode cell = target.Cell; cell != null; cell = parents[cell]) points.Add(cell.transform.position);
+        points.Add(link.Position);
+        LineRenderer wire = previewWires[index];
+        wire.enabled = true;
+        wire.startColor = wire.endColor = new Color(1, 1, 1, 0.75f);
+        wire.positionCount = points.Count;
+        wire.SetPositions(points.ToArray());
     }
 
     /// <summary>The placement that brings the devices and keys closest to their sources.</summary>
@@ -861,6 +953,138 @@ public class ChargeBlast : MonoBehaviour
     #endregion
 
     #region Effects
+
+    /// <summary>The level builds itself up: cells in a wave, then the devices, then the pieces.</summary>
+    public void Intro()
+    {
+        Vector3 corner = grid.Slots[0].transform.position;
+        foreach (Transform tile in tiles)
+        {
+            Vector3 size = tile.localScale, way = tile.position - corner;
+            tile.localScale = Vector3.zero;
+            tile.DOScale(size, 0.3f).SetDelay((Mathf.Abs(way.x) + Mathf.Abs(way.z)) * 0.025f).SetEase(Ease.OutBack).SetLink(tile.gameObject);
+        }
+        int number = 0;
+        foreach (Link link in links)
+        {
+            Enter(link.Device, link.Position, link.Entry);
+            foreach (Target target in link.Targets) Enter(target.Device, target.Position, target.Cell);
+        }
+        for (int i = 0; i < traySlots.Length; i++)
+        {
+            Piece piece = Z.PieceController.GetPieceBySlot(traySlots[i]);
+            if (piece == null) continue;
+            PlaceInTray(piece, traySlots[i]);
+            Vector3 size = piece.transform.localScale;
+            piece.transform.localScale = size * 0.01f;
+            piece.transform.DOScale(size, 0.3f).SetDelay(0.2f + 0.08f * i).SetEase(Ease.OutBack).SetLink(piece.gameObject);
+        }
+        Sfx.Play("shuffle", 0.45f);
+
+        void Enter(SpriteRenderer device, Vector3 position, GridNode cell)
+        {
+            float delay = 0.2f + 0.05f * number++;
+            device.transform.position = position + (position - cell.transform.position).normalized * 1.2f;
+            device.transform.DOMove(position, 0.35f).SetDelay(delay).SetEase(Ease.OutBack, 2.5f).SetLink(device.gameObject);
+            device.color = new Color(1, 1, 1, 0);
+            device.DOFade(1, 0.2f).SetDelay(delay).SetLink(device.gameObject);
+        }
+    }
+
+    /// <summary>Placed blocks thump down, and the blocks around them give way for a moment.</summary>
+    public void ShowLanding(List<GridNode> cells)
+    {
+        for (int i = 0; i < cells.Count; i++)
+        {
+            Node block = cells[i].Slot.Obj;
+            block.Slam(0.02f * i);
+            juice.Spark(cells[i].transform.position, Color.Lerp(block.BurstColor, Color.white, 0.3f), 3, 4);
+            foreach (GridNode next in Beside(cells[i]))
+            {
+                if (cells.Contains(next) || !next.Slot.IsFilled()) continue;
+                next.Slot.Obj.Nudge((next.transform.position - cells[i].transform.position).normalized);
+            }
+        }
+    }
+
+    // Power runs through blocks that just joined a wire, with a note for each.
+    void ShowPower(List<GridNode> cells)
+    {
+        for (int l = 0; l < links.Count; l++)
+        {
+            Link link = links[l];
+            var joined = cells.Where(link.Parents.ContainsKey).Select(c => (Cell: c, Steps: Steps(link, c))).OrderBy(c => c.Steps).ToList();
+            if (joined.Count == 0) continue;
+            int first = joined[0].Steps, last = -1;
+            foreach (var (cell, steps) in joined)
+            {
+                int step = steps - first;
+                bool sound = step != last; // blocks at the same distance share a note
+                last = step;
+                Vector3 position = cell.transform.position;
+                Node block = cell.Slot.Obj;
+                DOVirtual.DelayedCall(0.08f + 0.05f * step, () =>
+                {
+                    block.Bump();
+                    Flare(position, 1.9f, link.Info.Color, 0.35f);
+                    juice.Spark(position, Color.Lerp(link.Info.Color, Color.white, 0.5f), 3, 3);
+                    if (sound) Sfx.Play("star", 0.3f, Juice.Note(Mathf.Min(steps, 9)));
+                }, false).SetLink(block.gameObject);
+            }
+        }
+
+        static int Steps(Link link, GridNode cell)
+        {
+            int steps = 0;
+            for (GridNode at = link.Parents[cell]; at != null; at = link.Parents[at]) steps++;
+            return steps;
+        }
+    }
+
+    // Confetti from both lower corners of the board.
+    void Cheer(int count)
+    {
+        Color[] colors = links.Select(l => l.Info.Color).Append(new Color(1f, 0.85f, 0.23f)).Append(Color.white).ToArray();
+        Vector3 center = BoardCenter() + Vector3.back * (grid.Y * 0.5f);
+        juice.Fountain(center + Vector3.left * (grid.X * 0.5f), 1.5f, count / 2, colors);
+        juice.Fountain(center + Vector3.right * (grid.X * 0.5f), -1.5f, count / 2, colors);
+    }
+
+    // Everything is connected: a wave runs over the board and the blocks left on it pop. Only for show.
+    void Celebrate()
+    {
+        Vector3 center = BoardCenter();
+        foreach (Transform tile in tiles.Where(t => t != null))
+        {
+            tile.DOKill(true);
+            tile.DOPunchScale(tile.localScale * 0.22f, 0.4f, 2).SetDelay(Vector3.Distance(tile.position, center) * 0.06f).SetLink(tile.gameObject);
+        }
+        List<GridNode> left = FilledCells().OrderBy(c => Vector3.Distance(c.transform.position, center)).ToList();
+        for (int i = 0; i < left.Count; i++)
+        {
+            Node block = left[i].Slot.Obj;
+            Vector3 position = left[i].transform.position;
+            int step = left.Count > 10 ? i * 9 / (left.Count - 1) : i;
+            left[i].Slot.Obj = null;
+            DOVirtual.DelayedCall(0.1f + 0.5f * i / left.Count, () =>
+            {
+                Shards(position, block.BurstColor);
+                block.Pop();
+                Sfx.Play("pop", 0.45f, Juice.Note(step));
+            }, false).SetLink(block.gameObject);
+        }
+        foreach (Link link in links) link.Device.transform.DOPunchRotation(new Vector3(0, 0, 18), 0.8f, 6).SetLink(link.Device.gameObject);
+        Ring(center, Color.white);
+        Cheer(90);
+        Haptics.Medium();
+    }
+
+    /// <summary>The level is lost: the blocks lose their color from top to bottom.</summary>
+    public void GoDark()
+    {
+        ShowGhost(null);
+        foreach (GridNode cell in FilledCells()) cell.Slot.Obj.Dim((grid.Y - 1 - cell.Y) * 0.05f);
+    }
 
     void DrawWires(Link link)
     {
@@ -917,14 +1141,7 @@ public class ChargeBlast : MonoBehaviour
 
     void Shards(Vector3 position, Color color)
     {
-        for (int i = 0; i < 6; i++)
-        {
-            SpriteRenderer shard = Art.Create("dot", transform, position, Random.Range(0.12f, 0.28f), 22, color);
-            Vector2 way = Random.insideUnitCircle.normalized * Random.Range(0.6f, 1.3f);
-            float time = Random.Range(0.3f, 0.5f);
-            shard.transform.DOMove(position + new Vector3(way.x, 0, way.y), time).SetEase(Ease.OutCubic).SetLink(shard.gameObject);
-            shard.transform.DOScale(0, time).SetEase(Ease.InQuad).SetLink(shard.gameObject).OnComplete(() => Destroy(shard.gameObject));
-        }
+        juice.Shatter(position, color);
     }
 
     void FlashLine(List<GridNode> line)
@@ -989,16 +1206,18 @@ public class ChargeBlast : MonoBehaviour
         {
             TextMeshPro text = Art.Text(transform, position, message, size, color, 40);
             text.transform.localScale = Vector3.one * 0.4f;
-            text.transform.DOScale(1, 0.35f).SetEase(Ease.OutBack).SetLink(text.gameObject);
+            text.transform.DOScale(1, 0.35f).SetEase(Ease.OutBack, 2.5f).SetLink(text.gameObject);
+            text.transform.DORotate(new Vector3(90, 0, 0), 0.4f).From(new Vector3(90, 0, 9)).SetEase(Ease.OutBack, 3).SetLink(text.gameObject);
+            text.transform.DOMove(position + Vector3.forward * 0.5f, 0.35f).SetDelay(0.95f).SetEase(Ease.InQuad).SetLink(text.gameObject);
             text.DOFade(0, 0.3f).SetDelay(1).SetLink(text.gameObject).OnComplete(() => Destroy(text.gameObject));
         }
     }
 
-    void Shake()
+    void Shake(float strength = 0.25f)
     {
         Transform cam = Camera.main.transform;
         cam.DOComplete();
-        cam.DOShakePosition(0.35f, new Vector3(0.25f, 0, 0.25f), 25).SetLink(cam.gameObject);
+        cam.DOShakePosition(0.35f, new Vector3(strength, 0, strength), 25).SetLink(cam.gameObject);
     }
 
     #endregion
