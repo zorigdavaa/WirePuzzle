@@ -23,7 +23,7 @@ MonoBehaviour:
   EditorIdfa: 5ff3692a-7498-49bd-a065-29267c1ba7fa
   UseRemoteConfig: 0
   UseVoodooAnalytics: 1
-  doesYourGameDisplayAds: 1
+  doesYourGameDisplayAds: 0
   companyName: Zap Wave Games
   privacyPolicyURL: https://zorigdavaa.github.io/Privacy.html
   developerContactEmail: zapwavegames@gmail.com
