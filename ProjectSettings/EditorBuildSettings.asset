@@ -5,15 +5,15 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
-  - enabled: 0
-    path: Assets/Scenes/Preload.unity
-    guid: 9fc0d4010bbf28b4594072e72b8655ab
   - enabled: 1
     path: Assets/VoodooPackages/TinySauce/Preload/Scene/TSPreloadScene.unity
     guid: bd3e77c0fce3d499b809746835c3d75d
   - enabled: 1
     path: Assets/Scenes/Main.unity
     guid: 7ac9c18da2b85b84fb47e7256d891714
+  - enabled: 0
+    path: Assets/Scenes/Preload.unity
+    guid: 9fc0d4010bbf28b4594072e72b8655ab
   m_configObjects:
     com.unity.input.settings: {fileID: 11400000, guid: 990d63fcdbb554ff49747481650a9a54, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 3c246447829a64a869cce6736520e443, type: 3}
