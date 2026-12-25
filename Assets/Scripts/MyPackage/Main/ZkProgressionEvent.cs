@@ -7,65 +7,53 @@ using System;
 
 public class ZkProgressionEvent : MonoBehaviour
 {
-    bool isInited = false;
-    public void Init()
+    GameManager gm;
+    bool ended;   // a level is won or lost once; the scene (and this) is new for every run
+    bool playing; // the run has begun (not just the menu)
+    int playedLevel;
+
+    // Awake, not Start: GameManager raises Starting in its own Start, which may run before this one's.
+    void Awake()
     {
-        // Debug.LogError("Delete this and uncomment code");
-        if (!isInited)
-        {
-            GameManager.Instance.StateChanged += OnGameStateChange;
-            isInited = true;
-        }
+        gm = GameManager.Instance;
+        gm.StateChanged += OnGameStateChange;
     }
-
-    private void OnGameStateChange(object sender, GameState state)
-    {
-        if (!ZKit.IsInitialized())
-        {
-            Debug.Log("ZKit not ready");
-            return;
-        }
-
-        if (state == GameState.Starting)
-        {
-            ZKit.NotifyLevelZero();
-            Debug.Log("Progression Level Starting " + GameManager.Instance.Current);
-        }
-        if (state == GameState.Playing)
-        {
-            ZKit.NotifyLevelStarted(GameManager.Instance.Current);
-            Debug.Log("Progression Level Start " + GameManager.Instance.Current);
-        }
-        else if (state == GameState.LevelCompleted)
-        {
-            ZKit.NotifyLevelCompleted(GameManager.Instance.Current);
-            Debug.Log("Progression Level Complete " + GameManager.Instance.Current);
-        }
-        else if (state == GameState.GameOver)
-        {
-            ZKit.NotifyLevelFailed(GameManager.Instance.Current);
-            Debug.Log("Progression Game Over " + GameManager.Instance.Current);
-        }
-        // else if (state == GameState.Revive)
-        // {
-        //     ZKit.NotifyLevelFailed(GameManager.Instance.Current);
-        //     Debug.Log("Progression Level Revive " + GameManager.Instance.Current);
-        // }
-    }
-
-
-    // void OnGameStateChange(GameState state)
-    // {
-
-    // }
-
 
     void OnDestroy()
     {
-        if (isInited && GameManager.Instance != null)
+        if (gm != null) gm.StateChanged -= OnGameStateChange;
+        // Left mid-run (Home in the pause menu reloads the scene): TinySauce wants a finish for that too.
+        if (playing && !ended) TinySauce.OnGameFinished(false, gm.Score, playedLevel);
+    }
+
+    void OnApplicationQuit() => ended = true;   // closing the app is not a finished level
+
+    void OnGameStateChange(object sender, GameState state)
+    {
+        int level = gm.Level;   // read now: completing a level raises it right after this
+        if (state is GameState.LevelCompleted or GameState.GameOver)
         {
-            GameManager.Instance.StateChanged -= OnGameStateChange;
-            isInited = false;
+            if (ended) return;
+            ended = true;
+        }
+        switch (state)
+        {
+            case GameState.Starting:
+                // Send("start", level, () => ZKit.NotifyLevelStarted(level));   // sends level zero too, once
+                TinySauce.OnGameStarted(level);
+                break;
+            case GameState.Playing:
+                playing = true;
+                playedLevel = level;
+                break;
+            case GameState.LevelCompleted:
+                // Send("complete", level, () => ZKit.NotifyLevelCompleted(level, null));
+                TinySauce.OnGameFinished(true, gm.Score, level);
+                break;
+            case GameState.GameOver:
+                // Send("fail", level, () => ZKit.NotifyLevelFailed(level, null));
+                TinySauce.OnGameFinished(false, gm.Score, level);
+                break;
         }
     }
 }
