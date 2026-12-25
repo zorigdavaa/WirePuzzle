@@ -30,7 +30,7 @@ public static class Sfx
         if (music != null) return;
         var host = new GameObject("Sfx");
         Object.DontDestroyOnLoad(host);
-        voices = new AudioSource[10];
+        voices = new AudioSource[16];
         for (int i = 0; i < voices.Length; i++) voices[i] = Source(host);
         music = Source(host);
         music.loop = true;
@@ -81,6 +81,8 @@ public static class Haptics
         set => PlayerPrefs.SetInt("haptics", value ? 1 : 0);
     }
 
+    /// <summary>The held piece snaps to another spot.</summary>
+    public static void Tick() => Play(6);
     public static void Light() => Play(12);
     public static void Medium() => Play(30);
     public static void Heavy() => Play(60);

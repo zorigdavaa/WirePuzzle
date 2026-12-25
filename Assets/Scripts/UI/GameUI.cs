@@ -14,6 +14,7 @@ using Random = UnityEngine.Random;
 public class GameUI : GenericSingleton<GameUI>
 {
     const int RevivePrice = 100, RefillPrice = 150, FreeCoins = 50, DailyCoins = 50;
+    const float IntroTime = 0.8f; // cards wait until the level has built itself up
     const string DailyKey = "daily_gift";
 
     [Header("Screens")]
@@ -107,6 +108,8 @@ public class GameUI : GenericSingleton<GameUI>
     string[] goalSprites = Array.Empty<string>();
     Booster shownBooster;
     int playedLevel, winCoins, movesAtStart;
+    int shownCoins = -1;
+    Tween coinCount, winCount;
     bool revivedWithAd;
 
     /// <summary>True while something covers the board.</summary>
@@ -198,14 +201,19 @@ public class GameUI : GenericSingleton<GameUI>
             heroDevices[i].rectTransform.DOLocalRotate(new Vector3(0, 0, i == 0 ? 6 : -6), 0.9f).SetLoops(-1, LoopType.Yoyo)
                 .SetEase(Ease.InOutSine).SetLink(heroDevices[i].gameObject);
         }
-        playButton.transform.DOScale(1.05f, 0.8f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetLink(playButton.gameObject);
+        PressFeel.On(playButton).StartBreathing();
+        PressFeel.On(nextButton).StartBreathing();
     }
 
-    static void On(Button button, Action action) => button.onClick.AddListener(() =>
+    static void On(Button button, Action action)
     {
-        Sfx.Play("button");
-        action();
-    });
+        PressFeel.On(button);
+        button.onClick.AddListener(() =>
+        {
+            Sfx.Play("button");
+            action();
+        });
+    }
 
     void OnLevelReady(object sender, EventArgs e)
     {
@@ -316,9 +324,15 @@ public class GameUI : GenericSingleton<GameUI>
 
     #region Popups
 
-    void Open(GameObject popup)
+    // With a delay the popup already blocks touches, but shows up later.
+    void Open(GameObject popup, float delay = 0)
     {
         popup.SetActive(true);
+        CanvasGroup group = Group(popup);
+        group.DOKill();
+        group.alpha = 0;
+        group.interactable = delay <= 0;
+        group.DOFade(1, 0.15f).SetDelay(delay).OnStart(() => group.interactable = true).SetLink(popup);
         popup.transform.SetAsLastSibling();
         loading.transform.SetAsLastSibling();
         toast.transform.SetAsLastSibling();
@@ -326,10 +340,24 @@ public class GameUI : GenericSingleton<GameUI>
         if (frame == null) return;
         frame.DOKill();
         frame.localScale = Vector3.one * 0.7f;
-        frame.DOScale(1, 0.3f).SetEase(Ease.OutBack).SetLink(frame.gameObject);
+        frame.DOScale(1, 0.3f).SetDelay(delay).SetEase(Ease.OutBack).SetLink(frame.gameObject);
     }
 
-    static void Close(GameObject popup) => popup.SetActive(false);
+    static void Close(GameObject popup)
+    {
+        CanvasGroup group = Group(popup);
+        if (!popup.activeSelf || !group.interactable) return; // already closing
+        group.interactable = false; // no second tap on the way out
+        group.DOKill();
+        group.DOFade(0, 0.12f).SetLink(popup).OnComplete(() => popup.SetActive(false));
+        Transform frame = popup.transform.Find("Frame");
+        if (frame == null) return;
+        frame.DOKill();
+        frame.DOScale(0.85f, 0.12f).SetEase(Ease.InQuad).SetLink(frame.gameObject);
+    }
+
+    static CanvasGroup Group(GameObject popup) =>
+        popup.TryGetComponent(out CanvasGroup group) ? group : popup.AddComponent<CanvasGroup>();
 
     public void Toast(string message)
     {
@@ -341,14 +369,17 @@ public class GameUI : GenericSingleton<GameUI>
         toast.DOFade(0, 0.4f).SetDelay(1.8f).SetLink(toast.gameObject);
     }
 
-    void ShowReward(string icon, string title, string details)
+    void ShowReward(string icon, string title, string details, float delay = 0)
     {
         rewardIcon.sprite = Art.Get(icon);
         rewardTitle.text = title;
         rewardDetails.text = details;
-        Open(rewardPopup);
-        Sfx.Play("win", 0.7f);
-        Confetti(rewardPopup.transform, 24);
+        Open(rewardPopup, delay);
+        DOVirtual.DelayedCall(delay, () =>
+        {
+            Sfx.Play("win", 0.7f);
+            Confetti(rewardPopup.transform, 24);
+        }).SetLink(gameObject);
     }
 
     void Confetti(Transform parent, int count)
@@ -387,9 +418,10 @@ public class GameUI : GenericSingleton<GameUI>
         hud.SetActive(true);
         movesAtStart = Z.CurrentLevel.MoveCount;
         Z.GM.PlayGame();
+        if (Z.CurrentLevel.Charge != null) Z.CurrentLevel.Charge.Intro();
         Ads.Banner(true, playedLevel);
         ShowTips();
-        if (IsHard && !PopupOpen) ShowHardBanner();
+        if (IsHard && !PopupOpen) DOVirtual.DelayedCall(IntroTime, ShowHardBanner).SetLink(gameObject);
     }
 
     // First what is new on the board, then boosters that just unlocked.
@@ -409,13 +441,13 @@ public class GameUI : GenericSingleton<GameUI>
             }
             tipTitle.text = data.TipTitle;
             tipDetails.text = data.Tip;
-            Open(tipPopup);
+            Open(tipPopup, IntroTime);
             return;
         }
         foreach (Booster booster in Enum.GetValues(typeof(Booster)))
         {
             if (!Boosters.ClaimGift(booster)) continue;
-            ShowReward(Boosters.Icons[(int)booster], "NEW BOOSTER!", $"{Boosters.Titles[(int)booster]} x2\n{Boosters.Details[(int)booster]}");
+            ShowReward(Boosters.Icons[(int)booster], "NEW BOOSTER!", $"{Boosters.Titles[(int)booster]} x2\n{Boosters.Details[(int)booster]}", IntroTime);
             return;
         }
     }
@@ -525,13 +557,38 @@ public class GameUI : GenericSingleton<GameUI>
     {
         movesText.text = Mathf.Max(0, moves).ToString();
         movesText.color = moves <= 3 ? new Color(1, 0.45f, 0.5f) : Color.white;
-        movesBox.DOKill(true);
-        if (celebrate || moves <= 3) movesBox.DOPunchScale(Vector3.one * (celebrate ? 0.3f : 0.12f), 0.3f, 4).SetLink(movesBox.gameObject);
+        movesBox.DOKill();
+        movesBox.localScale = Vector3.one;
+        movesBox.DOPunchScale(Vector3.one * (celebrate ? 0.3f : 0.08f), 0.3f, 4).SetLink(movesBox.gameObject);
+        // The last moves beat like a heart, faster and faster.
+        if (moves is > 0 and <= 3)
+            movesBox.DOScale(1.12f, 0.14f + 0.09f * moves).SetDelay(0.32f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetLink(movesBox.gameObject);
     }
 
     public void RefreshCoins()
     {
-        foreach (TMP_Text text in coinTexts) text.text = Z.GM.Coin.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        int coins = Z.GM.Coin;
+        coinCount?.Kill();
+        if (shownCoins < 0 || shownCoins == coins)
+        {
+            Show(coins);
+            return;
+        }
+        if (coins > shownCoins)
+        {
+            foreach (TMP_Text text in coinTexts)
+            {
+                text.transform.DOKill(true);
+                text.transform.DOPunchScale(Vector3.one * 0.25f, 0.4f, 4).SetLink(text.gameObject);
+            }
+        }
+        coinCount = DOVirtual.Int(shownCoins, coins, 0.5f, Show).SetEase(Ease.OutCubic).SetLink(gameObject);
+
+        void Show(int value)
+        {
+            shownCoins = value;
+            foreach (TMP_Text text in coinTexts) text.text = value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        }
     }
 
     void RefreshLives()
@@ -655,7 +712,8 @@ public class GameUI : GenericSingleton<GameUI>
         Progress.SaveStars(playedLevel, stars);
         Z.GM.Coin += winCoins; // saved at once, so closing the game here loses nothing
         winLevelText.text = "LEVEL " + playedLevel;
-        winCoinsText.text = "+" + winCoins;
+        winCoinsText.text = "+0";
+        CountWinCoins(0, winCoins, 0.45f + stars * 0.35f);
         doubleButton.gameObject.SetActive(true);
         Ads.Banner(false, 0);
         Open(winPopup);
@@ -667,11 +725,17 @@ public class GameUI : GenericSingleton<GameUI>
             Image star = winStars[i];
             star.sprite = Art.Get("star0");
             if (i >= stars) continue;
+            Vector3 size = star.transform.localScale;
             int step = i;
             DOVirtual.DelayedCall(0.45f + i * 0.35f, () =>
             {
                 star.sprite = Art.Get("star");
-                star.transform.DOPunchScale(Vector3.one * 0.6f, 0.4f, 4).SetLink(star.gameObject);
+                // Slams down from above, and the whole card feels it.
+                star.transform.localScale = size * 2.4f;
+                DOTween.Sequence().SetLink(star.gameObject)
+                    .Append(star.transform.DOScale(size, 0.16f).SetEase(Ease.InQuad))
+                    .AppendCallback(() => StarBurst(star.transform))
+                    .Append(star.transform.DOPunchScale(size * 0.3f, 0.35f, 4));
                 Sfx.Play("star", 1, 1 + step * 0.18f);
                 Haptics.Light();
             }).SetLink(star.gameObject);
@@ -682,9 +746,46 @@ public class GameUI : GenericSingleton<GameUI>
     {
         doubleButton.gameObject.SetActive(false);
         Z.GM.Coin += winCoins;
-        winCoinsText.text = "+" + winCoins * 2;
+        CountWinCoins(winCoins, winCoins * 2, 0);
         winCoinsText.transform.DOPunchScale(Vector3.one * 0.4f, 0.4f, 4).SetLink(winCoinsText.gameObject);
         Sfx.Play("coin");
+    }
+
+    void CountWinCoins(int from, int to, float delay)
+    {
+        int shown = from;
+        winCount?.Kill();
+        winCount = DOVirtual.Int(from, to, 0.6f, value =>
+        {
+            winCoinsText.text = "+" + value;
+            if (value == shown) return;
+            shown = value;
+            if (value % 3 == 0) Sfx.Play("coin", 0.25f, 1 + 0.4f * Mathf.InverseLerp(from, to, value));
+        }).SetDelay(delay).SetEase(Ease.OutQuad).SetLink(gameObject);
+    }
+
+    // A flash and small stars flying out of a star that just landed.
+    void StarBurst(Transform star)
+    {
+        Transform frame = winPopup.transform.Find("Frame");
+        if (frame != null)
+        {
+            DOTween.Kill("win_bump", true);
+            ((RectTransform)frame).DOPunchAnchorPos(Vector2.down * 14, 0.2f, 6).SetId("win_bump").SetLink(frame.gameObject);
+        }
+        for (int i = 0; i < 9; i++)
+        {
+            bool flash = i == 0;
+            Image piece = CreateImage(winPopup.transform, flash ? "glow" : "star", Vector2.zero, Vector2.one * (flash ? 420 : Random.Range(30, 54)));
+            piece.transform.position = star.position;
+            piece.color = new Color(1, 0.9f, 0.45f);
+            float time = flash ? 0.35f : Random.Range(0.4f, 0.65f);
+            piece.DOFade(0, time).SetEase(Ease.InQuad).SetLink(piece.gameObject).OnComplete(() => Destroy(piece.gameObject));
+            if (flash) continue;
+            Vector2 way = Quaternion.Euler(0, 0, i * 45 + Random.Range(-15, 15)) * Vector2.up * Random.Range(130, 230);
+            piece.rectTransform.DOAnchorPos(piece.rectTransform.anchoredPosition + way, time).SetEase(Ease.OutCubic).SetLink(piece.gameObject);
+            piece.rectTransform.DOLocalRotate(new Vector3(0, 0, Random.Range(-200, 200)), time, RotateMode.FastBeyond360).SetLink(piece.gameObject);
+        }
     }
 
     // After an old level comes the one behind it, up to the newest.
@@ -701,7 +802,8 @@ public class GameUI : GenericSingleton<GameUI>
         loseTitle.text = Z.CurrentLevel.MoveCount <= 0 ? "OUT OF MOVES" : "NO SPACE LEFT";
         loseDetails.text = left == 1 ? "Just 1 more to connect!" : $"{left} more to connect";
         reviveAdButton.gameObject.SetActive(!revivedWithAd);
-        Open(losePopup);
+        charge.GoDark(); // first the board, then the bad news
+        Open(losePopup, 0.75f);
         Sfx.Play("lose");
     }
 

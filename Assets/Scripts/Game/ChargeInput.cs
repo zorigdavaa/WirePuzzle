@@ -84,7 +84,7 @@ public class ChargeInput : MonoBehaviour
             if (held == null) return;
             HideHand();
             held.transform.DOKill();
-            held.transform.DOScale(1, 0.12f).SetLink(held.gameObject);
+            held.transform.DOScale(1, 0.18f).SetEase(Ease.OutBack).SetLink(held.gameObject);
             foreach (Node node in held.GetNodes()) node.SetOrder(30);
             Sfx.Play("pick", 0.6f);
             Haptics.Light();
@@ -99,10 +99,16 @@ public class ChargeInput : MonoBehaviour
         Vector3 lift = Vector3.forward * (bounds.extents.z + 1.1f);
         heldPosition = ChargeBlast.ToBoard(Mb.MP) + lift - bounds.center;
         held.transform.position = Vector3.Lerp(held.transform.position, heldPosition, 1 - Mathf.Exp(-30 * Time.deltaTime));
+        // It leans into the way it is dragged. Only for show: spots are found from heldPosition.
+        float lean = Mathf.Clamp((heldPosition.x - held.transform.position.x) * 22, -12, 12);
+        held.transform.rotation = Quaternion.Slerp(held.transform.rotation, Quaternion.Euler(0, lean, 0), 1 - Mathf.Exp(-18 * Time.deltaTime));
         List<GridNode> next = FindSpot();
         if (next == null ? spot == null : spot != null && next.SequenceEqual(spot)) return;
         spot = next;
         charge.ShowGhost(spot);
+        if (spot == null) return;
+        Sfx.Play("pick", 0.18f, 1.7f);
+        Haptics.Tick();
     }
 
     static readonly Vector3[] nudges =
@@ -143,15 +149,16 @@ public class ChargeInput : MonoBehaviour
         HideHand();
         piece.transform.DOKill();
         piece.transform.localScale = Vector3.one;
+        piece.transform.rotation = Quaternion.identity;
         List<Node> nodes = piece.GetNodes().ToList();
         level.gridController.Place(piece, cells);
         foreach (Node node in nodes)
         {
             node.transform.localScale = Vector3.one;
             node.SetOrder(0);
-            node.transform.DOPunchScale(Vector3.one * 0.12f, 0.2f, 1).SetLink(node.gameObject);
         }
-        Sfx.Play("place");
+        charge.ShowLanding(cells);
+        Sfx.Play("place", 1, Random.Range(0.94f, 1.06f));
         Haptics.Light();
         level.CheckColumnsRows();
         Z.PieceController.NotifyPlaced(piece);
@@ -169,6 +176,7 @@ public class ChargeInput : MonoBehaviour
         foreach (Node node in piece.GetNodes()) node.SetOrder(0);
         Transform slot = Z.PieceController.CurrentSlotObj.First(s => s.Value == piece).Key;
         charge.PlaceInTray(piece, slot, 0.25f);
+        piece.transform.DORotate(Vector3.zero, 0.2f).SetLink(piece.gameObject);
         Sfx.Play("back", 0.6f);
     }
 
