@@ -238,7 +238,7 @@ namespace ZPackage
         }
         void GAStartEvent()
         {
-            FindAnyObjectByType<ZkProgressionEvent>().Init();
+            // FindAnyObjectByType<ZkProgressionEvent>().Init();
         }
         #endregion
     }
