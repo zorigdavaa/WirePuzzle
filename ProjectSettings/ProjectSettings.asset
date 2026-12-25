@@ -832,7 +832,7 @@ PlayerSettings:
   webGLCloseOnQuit: 0
   webWasm2023: 0
   scriptingDefineSymbols:
-    Android: DREAMTECK_SPLINES;UNITY_POST_PROCESSING_STACK_V2;DOTWEEN;ZKIT;tenjin_applovin_enabled;LEVELPLAY_DEPENDENCIES_INSTALLED;gameanalytics_levelplay_enabled
+    Android: NEWTONSOFT;DREAMTECK_SPLINES;UNITY_POST_PROCESSING_STACK_V2;DOTWEEN;gameanalytics_levelplay_enabled;LEVELPLAY_DEPENDENCIES_INSTALLED
     EmbeddedLinux: UNITY_POST_PROCESSING_STACK_V2;DOTWEEN
     GameCoreScarlett: UNITY_POST_PROCESSING_STACK_V2;DOTWEEN
     GameCoreXboxOne: UNITY_POST_PROCESSING_STACK_V2;DOTWEEN
@@ -848,7 +848,7 @@ PlayerSettings:
     WebGL: UNITY_POST_PROCESSING_STACK_V2;DOTWEEN
     Windows Store Apps: DOTWEEN
     XboxOne: UNITY_POST_PROCESSING_STACK_V2;DOTWEEN
-    iPhone: DOTWEEN;ZKIT;tenjin_applovin_enabled;gameanalytics_levelplay_enabled
+    iPhone: NEWTONSOFT;DOTWEEN;ZKIT;tenjin_applovin_enabled;gameanalytics_levelplay_enabled
     tvOS: UNITY_POST_PROCESSING_STACK_V2;DOTWEEN
   additionalCompilerArguments: {}
   platformArchitecture: {}

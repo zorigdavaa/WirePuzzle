@@ -7,28 +7,6 @@
       "dependencies": {},
       "url": "https://packages.unity.com"
     },
-    "com.bezi.sidekick": {
-      "version": "file:com.bezi.sidekick",
-      "depth": 0,
-      "source": "embedded",
-      "dependencies": {
-        "com.unity.nuget.newtonsoft-json": "3.2.1"
-      }
-    },
-    "com.gameanalytics.sdk": {
-      "version": "https://github.com/GameAnalytics/GA-SDK-UNITY.git",
-      "depth": 0,
-      "source": "git",
-      "dependencies": {},
-      "hash": "bb1b4db68c1422880df8dcfde7ab3736afa39fd0"
-    },
-    "com.google.external-dependency-manager": {
-      "version": "https://github.com/googlesamples/unity-jar-resolver.git?path=upm",
-      "depth": 0,
-      "source": "git",
-      "dependencies": {},
-      "hash": "020980ab8f389c00ef0913c6f8f5c6a7311bf093"
-    },
     "com.unity.2d.sprite": {
       "version": "1.0.0",
       "depth": 0,
@@ -184,7 +162,7 @@
     },
     "com.unity.nuget.newtonsoft-json": {
       "version": "3.2.2",
-      "depth": 3,
+      "depth": 0,
       "source": "registry",
       "dependencies": {},
       "url": "https://packages.unity.com"
@@ -391,7 +369,7 @@
         "com.unity.purchasing": "5.4.4",
         "com.unity.ugui": "2.0.0"
       },
-      "hash": "938ca004c4db508d5633b7157727bf77b30f0c15"
+      "hash": "0f1a114156326fc92f0f9c3729ddbe262adcab41"
     },
     "com.unity.modules.accessibility": {
       "version": "1.0.0",

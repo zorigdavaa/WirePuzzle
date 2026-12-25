@@ -12,6 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7b82e127a02b4a13a610b32479be6511, type: 3}
   m_Name: ZKitSettings
   m_EditorClassIdentifier: 
+  UseGameAnalytics: 1
+  UseFacebook: 1
+  UseAds: 1
+  UseIAP: 1
   UseLevelPlayPlacements: 0
   Android:
     GameAnalyticsGameKey: 1368589e2cddc84cb5aed1d7d7cee6f8

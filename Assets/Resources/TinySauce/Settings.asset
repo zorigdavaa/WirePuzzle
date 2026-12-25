@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: faa11ec82e9746928e211e7f096812ca, type: 3}
+  m_Name: Settings
+  m_EditorClassIdentifier: 
+  gameAnalyticsIosGameKey: 
+  gameAnalyticsIosSecretKey: 
+  gameAnalyticsAndroidGameKey: 65bbf0b55ea1f5867c69d5d4d159c24b
+  gameAnalyticsAndroidSecretKey: 9daaaf4ebb82ef9b734b244104e067b34204c07c
+  facebookAppId: 889176067037771
+  facebookClientToken: 40ba87cc240c6d5320fe40e071a12e3b
+  adjustIOSToken: 
+  adjustAndroidToken: 2x6qe5tcmio0
+  EditorIdfa: 5ff3692a-7498-49bd-a065-29267c1ba7fa
+  UseRemoteConfig: 0
+  UseVoodooAnalytics: 1
+  doesYourGameDisplayAds: 1
+  companyName: Zap Wave Games
+  privacyPolicyURL: https://zorigdavaa.github.io/Privacy.html
+  developerContactEmail: zapwavegames@gmail.com

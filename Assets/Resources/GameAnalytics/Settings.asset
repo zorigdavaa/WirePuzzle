@@ -12,28 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f78192cec1344d83a177ac5e6139ab3, type: 3}
   m_Name: Settings
   m_EditorClassIdentifier: 
-  gameKey:
-  - 1368589e2cddc84cb5aed1d7d7cee6f8
-  - 
-  secretKey:
-  - 1d502135e21725b8a967c0f063b55ecc54092a0c
-  - 
-  Build:
-  - 0.1
-  - 0.1
-  SelectedPlatformOrganization:
-  - 
-  - 
-  SelectedPlatformStudio:
-  - 
-  - 
-  SelectedPlatformGame:
-  - 
-  - 
-  SelectedPlatformGameID: ffffffffffffffff
-  SelectedOrganization: 0000000000000000
-  SelectedStudio: 0000000000000000
-  SelectedGame: 0000000000000000
+  gameKey: []
+  secretKey: []
+  Build: []
+  SelectedPlatformOrganization: []
+  SelectedPlatformStudio: []
+  SelectedPlatformGame: []
+  SelectedPlatformGameID: 
+  SelectedOrganization: 
+  SelectedStudio: 
+  SelectedGame: 
   NewVersion: 
   Changes: 
   StudioName: 
@@ -49,9 +37,9 @@ MonoBehaviour:
   ResourceItemTypes: []
   ResourceCurrencies: []
   LastCreatedGamePlatform: 0
-  Platforms: 0b00000008000000
-  UsePlayerSettingsBuildNumber: 1
-  BuildNumberAutoDetect: 0101
+  Platforms: 
+  UsePlayerSettingsBuildNumber: 0
+  BuildNumberAutoDetect: 
   SubmitErrors: 1
   NativeErrorReporting: 0
   MaxErrorCount: 10

@@ -1,7 +1,9 @@
 ﻿<Solution>
+  <Project Path="TinySauce.csproj" />
   <Project Path="Dreamteck.Splines.Editor.csproj" />
   <Project Path="Dreamteck.Splines.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="TinySauce.Editor.csproj" />
   <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="CFXRRuntime.csproj" />
   <Project Path="CFXRDemo.csproj" />
@@ -9,8 +11,8 @@
   <Project Path="CFXREditor.csproj" />
   <Project Path="Assembly-CSharp-firstpass.csproj" />
   <Project Path="KinoBloom.Runtime.csproj" />
+  <Project Path="TinySauce.Jitter.Editor.csproj" />
   <Project Path="CFXR.WelcomeScreen.csproj" />
   <Project Path="Dreamteck.Utilities.Editor.csproj" />
   <Project Path="ToonyColorsPro.Demo.Editor.csproj" />
-  <Project Path="Bezi.Editor.csproj" />
 </Solution>
